@@ -74,3 +74,18 @@ Use `bikebridge::dircon::char_prop::FromBleGattProperties()` when populating `Ga
 | **Cycling Speed & Cadence (CSCS)** | `0x1816` | Measurement (`0x2A5B`), Feature (`0x2A5C`) | Optional wheel & crank revolutions |
 | **Device Information (DIS)** | `0x180A` | Manufacturer (`0x2A29`), Model (`0x2A24`), Serial (`0x2A25`), Firmware (`0x2A26`), Hardware (`0x2A27`) | Read-only device metadata |
 | **Battery Service (BAS)** | `0x180F` | Battery Level (`0x2A19`) | Optional sensor battery telemetry |
+| **Tacx FE-C over BLE** | `6E40FEC1-B5A3-F393-E0A9-E50E24DCCA9E` | TX Notify (`6E40FEC2-...`), RX Write (`6E40FEC3-...`) | **Confirmed on Tacx Neo 2T** (no `0x1826` FTMS in Neo 2T GATT table); BikeBridge translates ANT+ FE-C Pages `0x10`/`0x19` ↔ FTMS `0x2AD2` and FTMS `0x2AD9` ↔ FE-C Pages `0x30`/`0x31`/`0x33` |
+
+### Verified Tacx Neo 2T GATT Table & FE-C ↔ FTMS Translation
+
+Observed directly on hardware: the **Tacx Neo 2T** exposes `0x1816` (CSCS), `0x1818` (CPS), `6E40FEC1-...` (Tacx FE-C over BLE), and `0x180A` (DIS), without `0x1826` (FTMS).
+
+- **13-byte ANT+ Serial Frame:** `{0xA4, 0x09, 0x4E, 0x05, page[0..7], xor_checksum}` (`xor_checksum = XOR(bytes[0..11])`).
+- **Telemetry (`6E40FEC2` Notify → FTMS `0x2AD2`):**
+  - Page `0x10` (General FE): `speed_mm_s = LE16(bytes[8..9])` → `speed_kmh_x100 = speed_mm_s * 36 / 100`.
+  - Page `0x19` (Specific Trainer): `cadence_rpm = bytes[6]`, `power_w = bytes[9] | ((bytes[10] & 0x0F) << 8)` → emits 8-byte FTMS Indoor Bike Data (`flags = 0x0044`).
+- **Control (`0x2AD9` Write → `6E40FEC3` Write Without Response):**
+  - `0x05` Target Power (ERG) → Page `0x31` (`watts * 4` LE at bytes `10..11`).
+  - `0x11` Indoor Bike Sim (SIM) → Page `0x33` (`0x4E20 + grade_x100` LE at bytes `9..10`, `crr` at byte `11`).
+  - `0x04` Target Resistance → Page `0x30` (`0.5%` steps at byte `11`).
+  - Client disconnect / Reset (`0x01`) → Page `0x33` flat `0.00%` (`0x4E20`, `crr = 0xFF`).

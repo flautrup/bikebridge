@@ -33,7 +33,8 @@ void InitWifi(const char* ssid, const char* password) {
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(kMdnsHostname);
   WiFi.setAutoReconnect(true);
-  WiFi.setSleep(false);
+  // Modem sleep (WIFI_PS_MIN_MODEM) is required on ESP32-C3 for Wi-Fi + NimBLE coexistence.
+  WiFi.setSleep(true);
   WiFi.begin(ssid, password != nullptr ? password : "");
   g_last_reconnect_attempt_ms = millis();
   Serial.printf("[net] Connecting to Wi-Fi SSID '%s'...\n", ssid);

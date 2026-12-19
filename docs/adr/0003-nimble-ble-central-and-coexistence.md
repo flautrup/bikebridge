@@ -1,6 +1,6 @@
 # ADR 0003: NimBLE BLE Central Concurrency, Coexistence, and Bridge Threading
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-19
 
 ## Context

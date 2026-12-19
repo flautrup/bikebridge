@@ -47,6 +47,8 @@ void RunDirconUuidTests();
 void RunDirconProtocolTests();
 void RunDirconSessionTests();
 void RunMockTrainerTests();
+void RunBleBridgeCoreTests();
+void RunTacxFecTests();
 
 int main(int argc, char** argv) {
   (void)argc;
@@ -59,5 +61,7 @@ int main(int argc, char** argv) {
   RunDirconProtocolTests();
   RunDirconSessionTests();
   RunMockTrainerTests();
+  RunBleBridgeCoreTests();
+  RunTacxFecTests();
   return UNITY_END();
 }

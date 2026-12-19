@@ -19,7 +19,7 @@ Indoor cycling setups often suffer from Bluetooth Low Energy (BLE) range limits,
 2. **M2 — Wi-Fi, mDNS & DIRCON TCP Server:** Wi-Fi connectivity, `_wahoo-fitness-tnp._tcp` advertisement, TCP:36866 server, and mock trainer handshake verified with a real cycling app.
 3. **M3 — BLE Central & Bridge Core:** NimBLE scanning, auto-connect, GATT discovery, and bidirectional forwarding (telemetry notifications + FTMS Control Point writes).
 4. **M4 — Round Display & Touch UI:** GC9A01 + CST816S driver integration, low-RAM partial rendering, status/telemetry views, and touch interaction (rescan, reconnect, settings).
-5. **M5 — Provisioning & Resilience:** Wi-Fi provisioning (captive portal / BLE / NVS), persistent sensor bonding/remembering, automatic reconnects, and backlight power management.
+5. **M5 — Provisioning & Resilience:** Wi-Fi provisioning (captive portal / BLE / NVS), persistent sensor bonding/remembering, automatic reconnects, backlight power management, and an optional **1:1 Raw BLE-to-DIRCON Pass-Through mode** (exposing native Tacx Neo 2T services including **`0xFC82` Zwift Virtual Shifting** and `6E40FEC1` Tacx Road Feel over DIRCON).
 
 ## 3. Decisions from Initial Planning
 

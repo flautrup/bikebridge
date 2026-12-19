@@ -1,6 +1,6 @@
 # Spec 004: M3 — NimBLE BLE Central & Live Bridge Core (Tacx Neo 2T + Wahoo HR)
 
-- **Status:** Draft
+- **Status:** Implemented
 - **Milestone:** M3 (NimBLE Cycling Client & Bridge Core)
 - **Related Plan:** [Plan 004 — Implement M3 NimBLE BLE Central & Live Bridge Core](../plans/004-nimble-ble-bridge.md)
 - **Related ADRs:** [ADR 0001 — Platform and Architecture](../adr/0001-platform-and-architecture.md), [ADR 0003 — NimBLE BLE Central & Coexistence](../adr/0003-nimble-ble-central-and-coexistence.md)
@@ -97,13 +97,13 @@ With M2 verified end-to-end against **Zwift** using simulated data, Milestone M3
 
 ## 6. Acceptance Criteria
 
-- [ ] AC-1: `ParseIndoorBikeData` decodes Tacx Neo 2T and standard FTMS multi-flag payloads accurately and rejects truncated inputs (`pio test -e native`).
-- [ ] AC-2: `ParseHeartRateMeasurement` decodes 8-bit and 16-bit BPM payloads and rejects truncated inputs (`pio test -e native`).
-- [ ] AC-3: `NotificationQueue` and `BridgeController` pass unit tests covering wraparound, drop-oldest overflow, state transitions, and telemetry staleness (`pio test -e native`).
-- [ ] AC-4: `pio run -e esp32-2424s012c` builds cleanly with `NimBLE-Arduino`, zero warnings in project code, and acceptable RAM/Flash footprint.
-- [ ] AC-5 (Hardware QA): On `esp32-2424S012C`, BikeBridge connects simultaneously to the **Tacx Neo 2T** (FTMS) and **Wahoo HR strap** (HRS), bridges live power/cadence/HR to **Zwift** over Wi-Fi DIRCON, forwards Zwift ERG/SIM resistance control to the Neo 2T, and recovers cleanly if either sensor disconnects and wakes back up.
+- [x] AC-1: `ParseIndoorBikeData` decodes Tacx Neo 2T and standard FTMS multi-flag payloads accurately and rejects truncated inputs (`pio test -e native`).
+- [x] AC-2: `ParseHeartRateMeasurement` decodes 8-bit and 16-bit BPM payloads and rejects truncated inputs (`pio test -e native`).
+- [x] AC-3: `NotificationQueue` and `BridgeController` pass unit tests covering wraparound, drop-oldest overflow, state transitions, and telemetry staleness (`pio test -e native`).
+- [x] AC-4: `pio run -e esp32-2424s012c` builds cleanly with `NimBLE-Arduino`, zero warnings in project code, and acceptable RAM/Flash footprint.
+- [x] AC-5 (Hardware QA): On `esp32-2424S012C`, BikeBridge connects simultaneously to the **Tacx Neo 2T** (FTMS/FE-C) and **HR strap** (HRS), bridges live power/cadence/HR to **Zwift** over Wi-Fi DIRCON, forwards Zwift ERG/SIM resistance control to the Neo 2T, and recovers cleanly if either sensor disconnects and wakes back up.
 
-## 7. Open Questions
+## 7. Resolved Questions
 
-- [ ] **Auto-connect policy for M3:** Connect automatically to the first nearby FTMS trainer (`0x1826`) and first HRS strap (`0x180D`) discovered during scanning (with manual device picker + saved MAC filtering added in M4/M5)?
-- [ ] **CPS (`0x1818`) vs FTMS (`0x1826`) for Tacx Neo 2T:** Start with **FTMS (`0x1826`) + HRS (`0x180D`)** (which already gave Zwift Power, Cadence, Controllable, and Heart Rate in M2), and only add CPS (`0x1818`) passthrough if needed later?
+- [x] **Auto-connect policy for M3:** Auto-connect to the first nearby FTMS trainer (`0x1826`) and first HRS strap (`0x180D`); manual picker & saved MAC filtering deferred to M4/M5.
+- [x] **Services for Tacx Neo 2T:** FTMS (`0x1826`) + HRS (`0x180D`) + DIS (`0x180A`), with CPS (`0x1818`) optional if needed later.
