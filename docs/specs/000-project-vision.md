@@ -23,7 +23,7 @@ Indoor cycling setups often suffer from Bluetooth Low Energy (BLE) range limits,
 
 ## 3. Decisions from Initial Planning
 
-- [x] **M3 BLE equipment priority:** Smart trainer (FTMS) + Heart Rate strap (HRS) combined.
+- [x] **M3 BLE equipment priority:** Smart trainer (FTMS) + Heart Rate strap (HRS) combined — primary test hardware: **Tacx Neo 2T** smart trainer + **Wahoo** HR strap.
 - [x] **Primary DIRCON test client:** Zwift.
 - [x] **Wi-Fi credential provisioning:** Compile-time gitignored `include/secrets.h` for M2, then captive portal + NVS persistence in M5.
 - [x] **M4 graphics & touch stack:** `LovyanGFX` + `LVGL` (v8.3) + `CST816S`, aligned with [SolintegMonitorEsp32](https://github.com/flautrup/SolintegMonitorEsp32) (see [ADR 0002](../adr/0002-display-and-touch-stack.md)).

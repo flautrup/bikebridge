@@ -43,6 +43,10 @@ void test_board_pinout_constants() {
   TEST_ASSERT_EQUAL_INT8(1, kTouchRstPin);
 }
 
+void RunDirconUuidTests();
+void RunDirconProtocolTests();
+void RunDirconSessionTests();
+
 int main(int argc, char** argv) {
   (void)argc;
   (void)argv;
@@ -50,5 +54,8 @@ int main(int argc, char** argv) {
   RUN_TEST(test_dircon_constants);
   RUN_TEST(test_bridge_state_names);
   RUN_TEST(test_board_pinout_constants);
+  RunDirconUuidTests();
+  RunDirconProtocolTests();
+  RunDirconSessionTests();
   return UNITY_END();
 }
