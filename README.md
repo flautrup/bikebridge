@@ -22,7 +22,17 @@ Agent instructions live in [AGENTS.md](AGENTS.md) and `.agents/`.
 
 ## Quick Start
 
-Requires [PlatformIO Core](https://platformio.org/):
+Requires [PlatformIO Core](https://platformio.org/) (use `~/.platformio/penv/bin/pio` if your system `pio` package is outdated):
+
+### 1. Configure Local Wi-Fi Credentials (Optional for Build, Required for Wi-Fi)
+
+Copy [include/secrets.example.h](include/secrets.example.h) to `include/secrets.h` (gitignored) and enter your Wi-Fi SSID and password:
+
+```bash
+cp include/secrets.example.h include/secrets.h
+```
+
+### 2. Test, Build & Flash
 
 ```bash
 # 1. Run fast host-side unit tests (no ESP32 hardware required)

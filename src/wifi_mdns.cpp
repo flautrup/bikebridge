@@ -1,0 +1,128 @@
+#include "wifi_mdns.h"
+
+#include <Arduino.h>
+#include <ESPmDNS.h>
+#include <WiFi.h>
+#include <esp_wifi.h>
+
+#include <cstdio>
+#include <cstring>
+
+#include "dircon/mdns_format.h"
+#include "dircon/protocol.h"
+
+namespace bikebridge::net {
+namespace {
+
+constexpr uint32_t kReconnectIntervalMs = 10000;
+
+bool g_wifi_configured = false;
+bool g_mdns_running = false;
+uint32_t g_last_reconnect_attempt_ms = 0;
+
+}  // namespace
+
+void InitWifi(const char* ssid, const char* password) {
+  if (ssid == nullptr || ssid[0] == '\0') {
+    g_wifi_configured = false;
+    Serial.println("[net] Wi-Fi SSID empty; staying offline");
+    return;
+  }
+
+  g_wifi_configured = true;
+  WiFi.mode(WIFI_STA);
+  WiFi.setHostname(kMdnsHostname);
+  WiFi.setAutoReconnect(true);
+  WiFi.setSleep(false);
+  WiFi.begin(ssid, password != nullptr ? password : "");
+  g_last_reconnect_attempt_ms = millis();
+  Serial.printf("[net] Connecting to Wi-Fi SSID '%s'...\n", ssid);
+}
+
+void PollWifi() {
+  if (!g_wifi_configured) {
+    return;
+  }
+  if (WiFi.status() == WL_CONNECTED) {
+    return;
+  }
+  const uint32_t now = millis();
+  if (now - g_last_reconnect_attempt_ms >= kReconnectIntervalMs) {
+    g_last_reconnect_attempt_ms = now;
+    Serial.println("[net] Wi-Fi disconnected; retrying reconnect...");
+    WiFi.reconnect();
+  }
+}
+
+bool IsWifiConnected() { return WiFi.status() == WL_CONNECTED; }
+
+bool StartMdns(const char* ble_service_uuids, const char* serial_number, uint16_t tcp_port) {
+  if (!IsWifiConnected()) {
+    return false;
+  }
+  if (g_mdns_running) {
+    return true;
+  }
+
+  if (!MDNS.begin(kMdnsHostname)) {
+    Serial.println("[mdns] Failed to start MDNS responder");
+    return false;
+  }
+  MDNS.setInstanceName(kMdnsInstanceName);
+
+  if (!MDNS.addService(dircon::kMdnsServiceType, dircon::kMdnsProtocol, tcp_port)) {
+    Serial.println("[mdns] Failed to add DIRCON service");
+    MDNS.end();
+    return false;
+  }
+
+  std::array<uint8_t, 6> mac{};
+  char mac_str[dircon::kMacAddressStringCap] = "00-00-00-00-00-00";
+  if (StaMacBytes(mac)) {
+    dircon::FormatMacAddress(mac, mac_str, sizeof(mac_str));
+  }
+
+  const char* uuids_txt = ble_service_uuids != nullptr ? ble_service_uuids : "";
+  const char* serial_txt = serial_number != nullptr ? serial_number : "BB-0001";
+
+  MDNS.addServiceTxt(dircon::kMdnsServiceType, dircon::kMdnsProtocol, "ble-service-uuids",
+                     uuids_txt);
+  MDNS.addServiceTxt(dircon::kMdnsServiceType, dircon::kMdnsProtocol, "mac-address", mac_str);
+  MDNS.addServiceTxt(dircon::kMdnsServiceType, dircon::kMdnsProtocol, "serial-number", serial_txt);
+
+  g_mdns_running = true;
+  Serial.printf("[mdns] Advertising '%s' (%s.%s:%u) uuids='%s' mac='%s' sn='%s'\n",
+                kMdnsInstanceName, dircon::kMdnsServiceType, dircon::kMdnsProtocol, tcp_port,
+                uuids_txt, mac_str, serial_txt);
+  return true;
+}
+
+void StopMdns() {
+  if (g_mdns_running) {
+    MDNS.end();
+    g_mdns_running = false;
+    Serial.println("[mdns] Stopped");
+  }
+}
+
+bool IsMdnsRunning() { return g_mdns_running; }
+
+bool LocalIpString(char* out, std::size_t out_cap) {
+  if (out == nullptr || out_cap == 0) {
+    return false;
+  }
+  if (!IsWifiConnected()) {
+    out[0] = '\0';
+    return false;
+  }
+  const IPAddress ip = WiFi.localIP();
+  const int written =
+      std::snprintf(out, out_cap, "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
+  return written > 0 && static_cast<std::size_t>(written) < out_cap;
+}
+
+bool StaMacBytes(std::array<uint8_t, 6>& out) {
+  return esp_wifi_get_mac(WIFI_IF_STA, out.data()) == ESP_OK;
+}
+
+}  // namespace bikebridge::net

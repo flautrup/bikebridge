@@ -46,6 +46,7 @@ void test_board_pinout_constants() {
 void RunDirconUuidTests();
 void RunDirconProtocolTests();
 void RunDirconSessionTests();
+void RunMockTrainerTests();
 
 int main(int argc, char** argv) {
   (void)argc;
@@ -57,5 +58,6 @@ int main(int argc, char** argv) {
   RunDirconUuidTests();
   RunDirconProtocolTests();
   RunDirconSessionTests();
+  RunMockTrainerTests();
   return UNITY_END();
 }
