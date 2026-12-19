@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <ESPmDNS.h>
+#include <Preferences.h>
 #include <WiFi.h>
 #include <esp_wifi.h>
 
@@ -15,24 +16,69 @@ namespace bikebridge::net {
 namespace {
 
 constexpr uint32_t kReconnectIntervalMs = 10000;
+constexpr char kNvsWifiNamespace[] = "bb_wifi";
+constexpr char kNvsKeySsid[] = "ssid";
+constexpr char kNvsKeyPass[] = "pass";
 
 bool g_wifi_configured = false;
 bool g_mdns_running = false;
 uint32_t g_last_reconnect_attempt_ms = 0;
+char g_active_ssid[core::WifiCredentials::kMaxSsidLen + 1] = "";
 char g_last_mdns_uuids[192] = "";
 char g_last_serial[32] = "BB-0001";
 uint16_t g_last_tcp_port = dircon::kDefaultTcpPort;
 
 }  // namespace
 
+bool LoadWifiCredentials(core::WifiCredentials& out) {
+  out = core::WifiCredentials{};
+  Preferences prefs;
+  if (!prefs.begin(kNvsWifiNamespace, true)) {
+    return false;
+  }
+  prefs.getString(kNvsKeySsid, out.ssid, sizeof(out.ssid));
+  prefs.getString(kNvsKeyPass, out.password, sizeof(out.password));
+  prefs.end();
+  return !out.IsEmpty();
+}
+
+bool SaveWifiCredentials(const core::WifiCredentials& creds) {
+  if (!core::ValidateWifiCredentials(creds.ssid, creds.password)) {
+    return false;
+  }
+  Preferences prefs;
+  if (!prefs.begin(kNvsWifiNamespace, false)) {
+    return false;
+  }
+  prefs.putString(kNvsKeySsid, creds.ssid);
+  prefs.putString(kNvsKeyPass, creds.password);
+  prefs.end();
+  Serial.printf("[net] Saved Wi-Fi SSID '%s' to NVS\n", creds.ssid);
+  return true;
+}
+
+bool ClearWifiCredentials() {
+  Preferences prefs;
+  if (!prefs.begin(kNvsWifiNamespace, false)) {
+    return false;
+  }
+  prefs.clear();
+  prefs.end();
+  g_active_ssid[0] = '\0';
+  Serial.println("[net] Cleared saved Wi-Fi credentials from NVS");
+  return true;
+}
+
 void InitWifi(const char* ssid, const char* password) {
   if (ssid == nullptr || ssid[0] == '\0') {
     g_wifi_configured = false;
-    Serial.println("[net] Wi-Fi SSID empty; staying offline");
+    g_active_ssid[0] = '\0';
+    Serial.println("[net] No Wi-Fi SSID configured");
     return;
   }
 
   g_wifi_configured = true;
+  std::snprintf(g_active_ssid, sizeof(g_active_ssid), "%s", ssid);
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(kMdnsHostname);
   WiFi.setAutoReconnect(true);
@@ -41,6 +87,12 @@ void InitWifi(const char* ssid, const char* password) {
   WiFi.begin(ssid, password != nullptr ? password : "");
   g_last_reconnect_attempt_ms = millis();
   Serial.printf("[net] Connecting to Wi-Fi SSID '%s'...\n", ssid);
+}
+
+void DisconnectWifi() {
+  g_wifi_configured = false;
+  StopMdns();
+  WiFi.disconnect(false);
 }
 
 void PollWifi() {
@@ -59,6 +111,8 @@ void PollWifi() {
 }
 
 bool IsWifiConnected() { return WiFi.status() == WL_CONNECTED; }
+
+const char* ActiveWifiSsid() { return g_active_ssid; }
 
 bool StartMdns(const char* ble_service_uuids, const char* serial_number, uint16_t tcp_port) {
   if (!IsWifiConnected()) {

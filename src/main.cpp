@@ -9,6 +9,7 @@
 #include "bridge_core/bridge_state.h"
 #include "bridge_core/mock_trainer.h"
 #include "bridge_core/ui_model.h"
+#include "bridge_core/wifi_config.h"
 #include "dircon/gatt_table.h"
 #include "dircon/mdns_format.h"
 #include "dircon/protocol.h"
@@ -17,6 +18,7 @@
 #include "display_hal.h"
 #include "ui.h"
 #include "wifi_mdns.h"
+#include "wifi_portal.h"
 
 #ifndef BIKEBRIDGE_MOCK_MODE
 #define BIKEBRIDGE_MOCK_MODE 0
@@ -24,15 +26,6 @@
 
 #if !BIKEBRIDGE_MOCK_MODE
 #include "ble_central.h"
-#endif
-
-#if __has_include("secrets.h")
-#include "secrets.h"
-#define BIKEBRIDGE_HAS_SECRETS 1
-#else
-#define BIKEBRIDGE_HAS_SECRETS 0
-#define BIKEBRIDGE_WIFI_SSID ""
-#define BIKEBRIDGE_WIFI_PASSWORD ""
 #endif
 
 namespace {
@@ -52,6 +45,8 @@ bool g_force_ui_refresh = true;
 bool g_was_wifi_connected = false;
 core::DisplaySleepPolicy g_sleep_policy(core::DisplaySleepPolicy::kDefaultIdleTimeoutMs,
                                         core::DisplaySleepPolicy::kDefaultWakeGuardMs);
+core::WifiProvisioningPolicy g_wifi_policy(core::WifiProvisioningPolicy::kDefaultBootTimeoutMs,
+                                           core::WifiProvisioningPolicy::kDefaultPortalRetryMs);
 uint32_t g_last_seen_touch_ms = 0;
 const char* g_reset_reason_str = "UNKNOWN";
 
@@ -143,7 +138,7 @@ void PollDiagServer() {
   }
   static char header[384];
   std::snprintf(header, sizeof(header),
-                "BikeBridge M5 Diag\nrst=%s mode=%s uuids=%s\nheap=%u min_heap=%u\n"
+                "BikeBridge M6 Diag\nrst=%s mode=%s uuids=%s\nheap=%u min_heap=%u\n"
                 "trainer=%s [%s] (%s) pref=%s\nhr=%s (%s) pref=%s\n"
                 "dircon_client=%d rx=%lu tx=%lu drop=%lu\n--- BLE Log ---\n",
                 g_reset_reason_str, core::BridgeModeName(g_ble_central.ActiveBridgeMode()),
@@ -174,6 +169,28 @@ void PollDiagServer() {
 }
 #endif
 
+void StartStaFromNvs() {
+  core::WifiCredentials creds{};
+  if (net::LoadWifiCredentials(creds)) {
+    net::InitWifi(creds.ssid, creds.password);
+  }
+}
+
+void EnterCaptivePortal() {
+  g_dircon_server.Stop();
+  g_was_wifi_connected = false;
+  if (portal::Start()) {
+    ui::ShowScreen(core::ScreenId::kStatus);
+    g_force_ui_refresh = true;
+  }
+}
+
+void LeaveCaptivePortalToSta() {
+  portal::Stop();
+  StartStaFromNvs();
+  g_force_ui_refresh = true;
+}
+
 void DumpDiagToSerial() {
 #if BIKEBRIDGE_MOCK_MODE
   Serial.printf("[diag] mode=MOCK heap=%u min_heap=%u rx=%lu tx=%lu\n", ESP.getFreeHeap(),
@@ -193,7 +210,7 @@ void DumpDiagToSerial() {
     Serial.println("--- Previous Boot BLE Log (NVS) ---");
     Serial.print(prev);
   }
-  char cur_log[1024];
+  static char cur_log[1024];
   if (g_ble_central.FormatDiagLog(cur_log, sizeof(cur_log)) > 0) {
     Serial.println("--- Current Boot BLE Log ---");
     Serial.print(cur_log);
@@ -201,7 +218,7 @@ void DumpDiagToSerial() {
 #endif
 }
 
-void HandleUiActions() {
+void HandleUiActions(uint32_t now) {
   ui::UiAction action{};
   while (ui::PopAction(action)) {
     switch (action.type) {
@@ -245,6 +262,15 @@ void HandleUiActions() {
 #endif
         g_force_ui_refresh = true;
         break;
+      case ui::ActionType::kToggleWifiPortal:
+        if (portal::IsActive()) {
+          if (g_wifi_policy.ExitPortal(now)) {
+            LeaveCaptivePortalToSta();
+          }
+        } else if (g_wifi_policy.RequestPortal(now, g_dircon_server.IsClientConnected())) {
+          EnterCaptivePortal();
+        }
+        break;
       case ui::ActionType::kNone:
       default:
         break;
@@ -255,7 +281,8 @@ void HandleUiActions() {
 void RefreshUi() {
   static ui::UiSnapshot snap{};
   snap = ui::UiSnapshot{};
-  snap.wifi_connected = net::IsWifiConnected();
+  snap.wifi_portal_active = portal::IsActive();
+  snap.wifi_connected = !snap.wifi_portal_active && net::IsWifiConnected();
   snap.dircon_ready =
       snap.wifi_connected && net::IsMdnsRunning() && g_dircon_server.IsListening();
   snap.dircon_client_connected = g_dircon_server.IsClientConnected();
@@ -263,17 +290,15 @@ void RefreshUi() {
   snap.tx_frames = g_dircon_server.TxFrameCount();
   snap.free_heap_bytes = ESP.getFreeHeap();
 
-#if BIKEBRIDGE_HAS_SECRETS
   char ip_buf[24] = {};
-  if (net::LocalIpString(ip_buf, sizeof(ip_buf))) {
+  if (snap.wifi_connected && net::LocalIpString(ip_buf, sizeof(ip_buf))) {
     std::snprintf(snap.ip_text, sizeof(snap.ip_text), "%s:%u", ip_buf,
                   static_cast<unsigned>(dircon::kDefaultTcpPort));
-  } else {
+  } else if (net::ActiveWifiSsid()[0] != '\0') {
     std::snprintf(snap.ip_text, sizeof(snap.ip_text), "Wi-Fi connecting...");
+  } else {
+    std::snprintf(snap.ip_text, sizeof(snap.ip_text), "Wi-Fi not set");
   }
-#else
-  std::snprintf(snap.ip_text, sizeof(snap.ip_text), "Add include/secrets.h");
-#endif
 
 #if BIKEBRIDGE_MOCK_MODE
   if (snap.dircon_client_connected) {
@@ -330,7 +355,7 @@ void RefreshUi() {
 }
 
 bool IsActiveRide() {
-  if (g_dircon_server.IsClientConnected()) {
+  if (portal::IsActive() || g_dircon_server.IsClientConnected()) {
     return true;
   }
 #if BIKEBRIDGE_MOCK_MODE
@@ -350,9 +375,9 @@ void setup() {
   g_reset_reason_str = ResetReasonName(esp_reset_reason());
   Serial.println();
 #if BIKEBRIDGE_MOCK_MODE
-  Serial.println("=== BikeBridge Firmware (M5 / Mock Mode) ===");
+  Serial.println("=== BikeBridge Firmware (M6 / Mock Mode) ===");
 #else
-  Serial.println("=== BikeBridge Firmware (M5: 1:1 Raw BLE-to-DIRCON Pass-Through) ===");
+  Serial.println("=== BikeBridge Firmware (M6: Captive Portal + 1:1 Raw DIRCON Bridge) ===");
 #endif
   Serial.printf("Board: %s (GC9A01 %dx%d + CST816S) rst=%s\n", board::kBoardName,
                 board::kDisplayWidth, board::kDisplayHeight, g_reset_reason_str);
@@ -376,11 +401,16 @@ void setup() {
   g_ble_central.ConsumeGattChanged(g_mdns_uuids_txt, sizeof(g_mdns_uuids_txt));
 #endif
 
-#if BIKEBRIDGE_HAS_SECRETS
-  net::InitWifi(BIKEBRIDGE_WIFI_SSID, BIKEBRIDGE_WIFI_PASSWORD);
-#else
-  Serial.println("[net] include/secrets.h not found; copy include/secrets.example.h to enable Wi-Fi");
-#endif
+  // Load Wi-Fi credentials exclusively from NVS ("bb_wifi"); enter Captive Portal if unset.
+  core::WifiCredentials creds{};
+  const bool has_creds = net::LoadWifiCredentials(creds);
+  g_wifi_policy.Init(millis(), has_creds);
+  if (has_creds) {
+    net::InitWifi(creds.ssid, creds.password);
+  } else {
+    Serial.println("[net] No saved Wi-Fi in NVS; starting Captive Portal");
+    EnterCaptivePortal();
+  }
 
   Serial.printf("[mem] After init: free_heap=%u min_heap=%u\n", ESP.getFreeHeap(),
                 ESP.getMinFreeHeap());
@@ -390,26 +420,58 @@ void setup() {
 
 void loop() {
   const uint32_t now = millis();
-  net::PollWifi();
 
-  const bool wifi_connected = net::IsWifiConnected();
-  if (wifi_connected && !g_was_wifi_connected) {
-    char ip_buf[24] = {};
-    net::LocalIpString(ip_buf, sizeof(ip_buf));
-    Serial.printf("[net] Wi-Fi connected! IP=%s, free_heap=%u, min_heap=%u\n", ip_buf,
-                  ESP.getFreeHeap(), ESP.getMinFreeHeap());
-    net::StartMdns(g_mdns_uuids_txt, kSerialNumber, dircon::kDefaultTcpPort);
-    g_dircon_server.Begin(dircon::kDefaultTcpPort);
+  bool wifi_connected = false;
+  if (portal::IsActive()) {
+    portal::Poll();
+    const portal::PortalResult res = portal::ConsumeResult();
+    if (res == portal::PortalResult::kSaved) {
+      Serial.println("[portal] Credentials saved; restarting cleanly...");
+      portal::Stop();
+      delay(100);
+      ESP.restart();
+    } else if (res == portal::PortalResult::kCleared) {
+      g_wifi_policy.Init(now, false);
+      g_force_ui_refresh = true;
+    } else if (res == portal::PortalResult::kCancelled) {
+      if (g_wifi_policy.ExitPortal(now)) {
+        LeaveCaptivePortalToSta();
+      }
+    } else {
+      g_wifi_policy.Evaluate(now, false);
+      if (!g_wifi_policy.IsPortalActive()) {
+        Serial.println("[portal] Auto-retrying saved STA Wi-Fi...");
+        LeaveCaptivePortalToSta();
+      }
+    }
+  } else {
+    net::PollWifi();
+    wifi_connected = net::IsWifiConnected();
+
+    if (wifi_connected && !g_was_wifi_connected) {
+      char ip_buf[24] = {};
+      net::LocalIpString(ip_buf, sizeof(ip_buf));
+      Serial.printf("[net] Wi-Fi connected! IP=%s, free_heap=%u, min_heap=%u\n", ip_buf,
+                    ESP.getFreeHeap(), ESP.getMinFreeHeap());
+      net::StartMdns(g_mdns_uuids_txt, kSerialNumber, dircon::kDefaultTcpPort);
+      g_dircon_server.Begin(dircon::kDefaultTcpPort);
 #if !BIKEBRIDGE_MOCK_MODE
-    g_diag_server.begin(kDiagTcpPort, 1);
+      g_diag_server.begin(kDiagTcpPort, 1);
 #endif
-    g_force_ui_refresh = true;
-  } else if (!wifi_connected && g_was_wifi_connected) {
-    Serial.println("[net] Wi-Fi link lost");
-    net::StopMdns();
-    g_force_ui_refresh = true;
+      g_force_ui_refresh = true;
+    } else if (!wifi_connected && g_was_wifi_connected) {
+      Serial.println("[net] Wi-Fi link lost");
+      net::StopMdns();
+      g_force_ui_refresh = true;
+    }
+    g_was_wifi_connected = wifi_connected;
+
+    g_wifi_policy.Evaluate(now, wifi_connected);
+    if (g_wifi_policy.IsPortalActive()) {
+      Serial.println("[net] Boot Wi-Fi timeout; launching Captive Portal");
+      EnterCaptivePortal();
+    }
   }
-  g_was_wifi_connected = wifi_connected;
 
 #if BIKEBRIDGE_MOCK_MODE
   g_dircon_server.Poll();
@@ -466,11 +528,13 @@ void loop() {
   g_was_dircon_client_connected = dircon_connected;
   g_controller.SetDirconClientConnected(dircon_connected);
 
-  PollDiagServer();
+  if (wifi_connected) {
+    PollDiagServer();
+  }
   g_controller.ExpireStale(now);
 #endif
 
-  HandleUiActions();
+  HandleUiActions(now);
 
   if (g_force_ui_refresh || (now - g_last_ui_ms >= kUiRefreshIntervalMs)) {
     g_last_ui_ms = now;

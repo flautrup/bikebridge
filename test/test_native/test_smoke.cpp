@@ -51,6 +51,7 @@ void RunBleBridgeCoreTests();
 void RunTacxFecTests();
 void RunUiModelTests();
 void RunGattMirrorTests();
+void RunWifiConfigTests();
 
 int main(int argc, char** argv) {
   (void)argc;
@@ -67,5 +68,6 @@ int main(int argc, char** argv) {
   RunTacxFecTests();
   RunUiModelTests();
   RunGattMirrorTests();
+  RunWifiConfigTests();
   return UNITY_END();
 }

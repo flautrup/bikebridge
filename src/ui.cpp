@@ -114,7 +114,8 @@ lv_obj_t* g_lbl_status_ip = nullptr;
 lv_obj_t* g_lbl_status_zwift = nullptr;
 lv_obj_t* g_btn_status_mode = nullptr;
 lv_obj_t* g_lbl_status_mode = nullptr;
-lv_obj_t* g_lbl_status_heap = nullptr;
+lv_obj_t* g_btn_status_wifi = nullptr;
+lv_obj_t* g_lbl_status_wifi = nullptr;
 
 // Screens 2 & 3: Picker widgets.
 PickerScreenWidgets g_trainer_picker{};
@@ -176,6 +177,14 @@ void OnToggleModeClicked(lv_event_t* event) {
     return;
   }
   EnqueueAction(ActionType::kToggleBridgeMode);
+}
+
+void OnToggleWifiPortalClicked(lv_event_t* event) {
+  (void)event;
+  if (g_suppress_input) {
+    return;
+  }
+  EnqueueAction(ActionType::kToggleWifiPortal);
 }
 
 void OnTrainerRowClicked(lv_event_t* event) {
@@ -382,6 +391,8 @@ void BuildStatusScreen() {
   lv_obj_set_style_text_font(title, &lv_font_montserrat_14, 0);
   lv_obj_set_style_text_color(title, lv_color_hex(kHexCyan), 0);
   lv_obj_align(title, LV_ALIGN_CENTER, 0, -90);
+  lv_obj_add_flag(title, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(title, OnStatusDiagClicked, LV_EVENT_CLICKED, nullptr);
 
   // State badge.
   g_lbl_state_badge = lv_label_create(scr);
@@ -418,12 +429,12 @@ void BuildStatusScreen() {
   g_lbl_status_zwift = make_info_label(32, 180, kHexTextMuted);
   lv_label_set_text(g_lbl_status_zwift, "Zwift: waiting");
 
-  // Bridge mode toggle pill (RAW 1:1 vs FTMS) + compact heap/diag tap.
+  // Bridge mode toggle pill (RAW vs FTMS) + ride-safe Wi-Fi Setup toggle pill.
   g_btn_status_mode = lv_btn_create(scr);
   lv_obj_add_style(g_btn_status_mode, &g_style_row, 0);
-  lv_obj_set_size(g_btn_status_mode, 106, 25);
+  lv_obj_set_size(g_btn_status_mode, 92, 25);
   lv_obj_set_style_radius(g_btn_status_mode, 12, 0);
-  lv_obj_align(g_btn_status_mode, LV_ALIGN_CENTER, -24, 64);
+  lv_obj_align(g_btn_status_mode, LV_ALIGN_CENTER, -36, 64);
   lv_obj_add_event_cb(g_btn_status_mode, OnToggleModeClicked, LV_EVENT_CLICKED, nullptr);
 
   g_lbl_status_mode = lv_label_create(g_btn_status_mode);
@@ -432,15 +443,18 @@ void BuildStatusScreen() {
   lv_obj_set_style_text_color(g_lbl_status_mode, lv_color_hex(kHexCyan), 0);
   lv_obj_center(g_lbl_status_mode);
 
-  g_lbl_status_heap = lv_label_create(scr);
-  lv_obj_set_width(g_lbl_status_heap, 54);
-  lv_obj_set_style_text_align(g_lbl_status_heap, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_style_text_font(g_lbl_status_heap, &lv_font_montserrat_14, 0);
-  lv_obj_set_style_text_color(g_lbl_status_heap, lv_color_hex(kHexTextDim), 0);
-  lv_label_set_text(g_lbl_status_heap, "--KB");
-  lv_obj_align(g_lbl_status_heap, LV_ALIGN_CENTER, 54, 64);
-  lv_obj_add_flag(g_lbl_status_heap, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_add_event_cb(g_lbl_status_heap, OnStatusDiagClicked, LV_EVENT_CLICKED, nullptr);
+  g_btn_status_wifi = lv_btn_create(scr);
+  lv_obj_add_style(g_btn_status_wifi, &g_style_row, 0);
+  lv_obj_set_size(g_btn_status_wifi, 64, 25);
+  lv_obj_set_style_radius(g_btn_status_wifi, 12, 0);
+  lv_obj_align(g_btn_status_wifi, LV_ALIGN_CENTER, 46, 64);
+  lv_obj_add_event_cb(g_btn_status_wifi, OnToggleWifiPortalClicked, LV_EVENT_CLICKED, nullptr);
+
+  g_lbl_status_wifi = lv_label_create(g_btn_status_wifi);
+  lv_label_set_text(g_lbl_status_wifi, "Wi-Fi");
+  lv_obj_set_style_text_font(g_lbl_status_wifi, &lv_font_montserrat_14, 0);
+  lv_obj_set_style_text_color(g_lbl_status_wifi, lv_color_hex(kHexTextWhite), 0);
+  lv_obj_center(g_lbl_status_wifi);
 }
 
 void BuildPickerScreen(core::ScreenId id, const char* title_text, PickerScreenWidgets& widgets,
@@ -524,9 +538,13 @@ void UpdateDashboard(const UiSnapshot& s) {
   // Status dots: T (Trainer), H (HR), W (Wi-Fi/DIRCON/Zwift).
   const uint32_t t_col = s.trainer_connected ? kHexGreen : (s.ble_scanning ? kHexAmber : kHexDotInactive);
   const uint32_t h_col = s.hr_connected ? kHexGreen : (s.ble_scanning ? kHexAmber : kHexDotInactive);
-  const uint32_t w_col = s.dircon_client_connected
-                             ? kHexGreen
-                             : (s.dircon_ready ? kHexCyan : (s.wifi_connected ? kHexAmber : kHexDotInactive));
+  const uint32_t w_col = s.wifi_portal_active
+                             ? kHexAmber
+                             : (s.dircon_client_connected
+                                    ? kHexGreen
+                                    : (s.dircon_ready ? kHexCyan
+                                                      : (s.wifi_connected ? kHexAmber
+                                                                          : kHexDotInactive)));
 
   lv_obj_set_style_bg_color(g_dot_trainer, lv_color_hex(t_col), 0);
   lv_obj_set_style_bg_color(g_dot_hr, lv_color_hex(h_col), 0);
@@ -565,15 +583,20 @@ void UpdateDashboard(const UiSnapshot& s) {
 }
 
 void UpdateStatus(const UiSnapshot& s) {
-  lv_label_set_text(g_lbl_state_badge, core::BridgeStateName(s.state));
-  uint32_t state_col = kHexAmber;
-  if (s.state == core::BridgeState::kBridging) {
-    state_col = kHexGreen;
-  } else if (s.state == core::BridgeState::kDirconAdvertising ||
-             s.state == core::BridgeState::kBleConnected) {
-    state_col = kHexCyan;
+  if (s.wifi_portal_active) {
+    lv_label_set_text(g_lbl_state_badge, "WIFI_SETUP");
+    lv_obj_set_style_text_color(g_lbl_state_badge, lv_color_hex(kHexAmber), 0);
+  } else {
+    lv_label_set_text(g_lbl_state_badge, core::BridgeStateName(s.state));
+    uint32_t state_col = kHexAmber;
+    if (s.state == core::BridgeState::kBridging) {
+      state_col = kHexGreen;
+    } else if (s.state == core::BridgeState::kDirconAdvertising ||
+               s.state == core::BridgeState::kBleConnected) {
+      state_col = kHexCyan;
+    }
+    lv_obj_set_style_text_color(g_lbl_state_badge, lv_color_hex(state_col), 0);
   }
-  lv_obj_set_style_text_color(g_lbl_state_badge, lv_color_hex(state_col), 0);
 
   char buf[56];
   if (s.trainer_connected) {
@@ -600,35 +623,57 @@ void UpdateStatus(const UiSnapshot& s) {
   }
   lv_label_set_text(g_lbl_status_hr, buf);
 
-  if (s.ip_text[0] != '\0') {
-    lv_label_set_text(g_lbl_status_ip, s.ip_text);
+  if (s.wifi_portal_active) {
+    lv_label_set_text(g_lbl_status_ip, "AP: BikeBridge-Setup");
+    lv_obj_set_style_text_color(g_lbl_status_ip, lv_color_hex(kHexAmber), 0);
+    lv_label_set_text(g_lbl_status_zwift, "http://192.168.4.1");
+    lv_obj_set_style_text_color(g_lbl_status_zwift, lv_color_hex(kHexCyan), 0);
   } else {
-    lv_label_set_text(g_lbl_status_ip, "Wi-Fi connecting...");
-  }
+    lv_obj_set_style_text_color(g_lbl_status_ip, lv_color_hex(kHexCyan), 0);
+    if (s.ip_text[0] != '\0') {
+      lv_label_set_text(g_lbl_status_ip, s.ip_text);
+    } else {
+      lv_label_set_text(g_lbl_status_ip, "Wi-Fi connecting...");
+    }
 
-  if (s.dircon_client_connected) {
-    std::snprintf(buf, sizeof(buf), "Zwift OK  %lu/%lu",
-                  static_cast<unsigned long>(s.rx_frames),
-                  static_cast<unsigned long>(s.tx_frames));
-    lv_obj_set_style_text_color(g_lbl_status_zwift, lv_color_hex(kHexGreen), 0);
-  } else if (s.dircon_ready) {
-    std::snprintf(buf, sizeof(buf), "Zwift: ready :36866");
-    lv_obj_set_style_text_color(g_lbl_status_zwift, lv_color_hex(kHexTextMuted), 0);
-  } else {
-    std::snprintf(buf, sizeof(buf), "Zwift: offline");
-    lv_obj_set_style_text_color(g_lbl_status_zwift, lv_color_hex(kHexTextDim), 0);
+    if (s.dircon_client_connected) {
+      std::snprintf(buf, sizeof(buf), "Zwift OK  %lu/%lu",
+                    static_cast<unsigned long>(s.rx_frames),
+                    static_cast<unsigned long>(s.tx_frames));
+      lv_obj_set_style_text_color(g_lbl_status_zwift, lv_color_hex(kHexGreen), 0);
+    } else if (s.dircon_ready) {
+      std::snprintf(buf, sizeof(buf), "Zwift: ready :36866");
+      lv_obj_set_style_text_color(g_lbl_status_zwift, lv_color_hex(kHexTextMuted), 0);
+    } else {
+      std::snprintf(buf, sizeof(buf), "Zwift: offline");
+      lv_obj_set_style_text_color(g_lbl_status_zwift, lv_color_hex(kHexTextDim), 0);
+    }
+    lv_label_set_text(g_lbl_status_zwift, buf);
   }
-  lv_label_set_text(g_lbl_status_zwift, buf);
 
   const bool is_raw = (s.bridge_mode == core::BridgeMode::kRawPassthrough);
-  lv_label_set_text(g_lbl_status_mode, is_raw ? "Mode: RAW" : "Mode: FTMS");
+  lv_label_set_text(g_lbl_status_mode, is_raw ? "RAW 1:1" : "FTMS");
   lv_obj_set_style_bg_color(g_btn_status_mode,
                             lv_color_hex(is_raw ? kHexRowLockedBg : kHexRowBg), 0);
   lv_obj_set_style_border_color(g_btn_status_mode, lv_color_hex(is_raw ? kHexCyan : kHexAmber), 0);
   lv_obj_set_style_text_color(g_lbl_status_mode, lv_color_hex(is_raw ? kHexCyan : kHexAmber), 0);
 
-  std::snprintf(buf, sizeof(buf), "%luKB", static_cast<unsigned long>(s.free_heap_bytes / 1024U));
-  lv_label_set_text(g_lbl_status_heap, buf);
+  if (s.wifi_portal_active) {
+    lv_label_set_text(g_lbl_status_wifi, "Exit");
+    lv_obj_set_style_bg_color(g_btn_status_wifi, lv_color_hex(kHexRowBg), 0);
+    lv_obj_set_style_border_color(g_btn_status_wifi, lv_color_hex(kHexAmber), 0);
+    lv_obj_set_style_text_color(g_lbl_status_wifi, lv_color_hex(kHexAmber), 0);
+  } else if (s.dircon_client_connected) {
+    lv_label_set_text(g_lbl_status_wifi, "Wi-Fi");
+    lv_obj_set_style_bg_color(g_btn_status_wifi, lv_color_hex(kHexRowBg), 0);
+    lv_obj_set_style_border_color(g_btn_status_wifi, lv_color_hex(kHexDotInactive), 0);
+    lv_obj_set_style_text_color(g_lbl_status_wifi, lv_color_hex(kHexTextDim), 0);
+  } else {
+    lv_label_set_text(g_lbl_status_wifi, "Wi-Fi");
+    lv_obj_set_style_bg_color(g_btn_status_wifi, lv_color_hex(kHexRowBg), 0);
+    lv_obj_set_style_border_color(g_btn_status_wifi, lv_color_hex(kHexCyan), 0);
+    lv_obj_set_style_text_color(g_lbl_status_wifi, lv_color_hex(kHexTextWhite), 0);
+  }
 }
 
 void UpdatePicker(PickerScreenWidgets& w, const core::BleDeviceList& list,
@@ -739,6 +784,15 @@ void NavigatePrev() {
   if (!g_suppress_input) {
     SwitchScreen(core::PrevScreen(g_current_screen), LV_SCR_LOAD_ANIM_MOVE_RIGHT);
   }
+}
+
+void ShowScreen(core::ScreenId target) {
+  const std::size_t idx = static_cast<std::size_t>(target);
+  if (idx >= kScreenCount || g_screens[idx] == nullptr || target == g_current_screen) {
+    return;
+  }
+  g_current_screen = target;
+  lv_scr_load(g_screens[idx]);
 }
 
 core::ScreenId CurrentScreen() { return g_current_screen; }

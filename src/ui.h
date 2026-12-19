@@ -17,6 +17,7 @@ enum class ActionType : uint8_t {
   kRescan,
   kDumpDiag,
   kToggleBridgeMode,
+  kToggleWifiPortal,
 };
 
 struct UiAction {
@@ -36,6 +37,7 @@ struct UiSnapshot {
   uint16_t heart_rate_bpm = 0;
 
   bool wifi_connected = false;
+  bool wifi_portal_active = false;
   bool dircon_ready = false;
   bool dircon_client_connected = false;
   uint32_t rx_frames = 0;
@@ -71,9 +73,10 @@ void SetSuppressInput(bool suppress);
 // Pops the next deferred user action (if any) for execution on loop().
 bool PopAction(UiAction& out);
 
-// Navigates to the next or previous screen (debounced; safe to call from hardware swipe events).
+// Navigates to the next, previous, or specific screen.
 void NavigateNext();
 void NavigatePrev();
+void ShowScreen(core::ScreenId target);
 
 // Returns the currently visible screen.
 core::ScreenId CurrentScreen();

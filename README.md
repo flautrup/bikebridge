@@ -24,15 +24,7 @@ Agent instructions live in [AGENTS.md](AGENTS.md) and `.agents/`.
 
 Requires [PlatformIO Core](https://platformio.org/) (use `~/.platformio/penv/bin/pio` if your system `pio` package is outdated):
 
-### 1. Configure Local Wi-Fi Credentials (Optional for Build, Required for Wi-Fi)
-
-Copy [include/secrets.example.h](include/secrets.example.h) to `include/secrets.h` (gitignored) and enter your Wi-Fi SSID and password:
-
-```bash
-cp include/secrets.example.h include/secrets.h
-```
-
-### 2. Test, Build & Flash
+### 1. Test, Build & Flash
 
 ```bash
 # 1. Run fast host-side unit tests (no ESP32 hardware required)
@@ -44,6 +36,14 @@ pio run -e esp32-2424s012c
 # 3. Upload & monitor over USB-CDC
 pio run -e esp32-2424s012c -t upload && pio device monitor -e esp32-2424s012c
 ```
+
+### 2. First-Boot Wi-Fi Setup (Captive Portal)
+
+No Wi-Fi credentials are compiled into the firmware. On first boot (or anytime you tap **Wi-Fi** on the Bridge Status screen):
+
+1. Join the **`BikeBridge-Setup`** Wi-Fi network from your phone or laptop.
+2. Open the captive portal popup (or navigate to `http://192.168.4.1`).
+3. Pick your 2.4 GHz Wi-Fi network, enter the password, and tap **Save & Connect**. Credentials are saved securely to ESP32 NVS flash and persist across reboots and firmware updates.
 
 ## Project Layout
 
