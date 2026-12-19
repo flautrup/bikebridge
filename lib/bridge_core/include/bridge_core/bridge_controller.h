@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "bridge_core/bridge_state.h"
+#include "bridge_core/tacx_fec.h"
 #include "dircon/gatt_table.h"
 #include "dircon/protocol.h"
 #include "dircon/uuid.h"
@@ -65,6 +66,7 @@ class BridgeController {
   bool dircon_advertising_ = false;
   bool dircon_client_connected_ = false;
   LiveTelemetry telemetry_{};
+  TacxFecBridge fec_snooper_{};
 };
 
 }  // namespace bikebridge::core

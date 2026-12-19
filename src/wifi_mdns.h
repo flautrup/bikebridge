@@ -21,6 +21,9 @@ bool IsWifiConnected();
 // Starts mDNS and advertises `_wahoo-fitness-tnp._tcp` on tcp_port with DIRCON TXT records.
 bool StartMdns(const char* ble_service_uuids, const char* serial_number, uint16_t tcp_port);
 
+// Updates `ble-service-uuids` TXT and re-announces mDNS if the list changed.
+bool UpdateMdnsServiceUuids(const char* ble_service_uuids);
+
 // Stops mDNS responder.
 void StopMdns();
 

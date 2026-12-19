@@ -89,3 +89,14 @@ Observed directly on hardware: the **Tacx Neo 2T** exposes `0x1816` (CSCS), `0x1
   - `0x11` Indoor Bike Sim (SIM) → Page `0x33` (`0x4E20 + grade_x100` LE at bytes `9..10`, `crr` at byte `11`).
   - `0x04` Target Resistance → Page `0x30` (`0.5%` steps at byte `11`).
   - Client disconnect / Reset (`0x01`) → Page `0x33` flat `0.00%` (`0x4E20`, `crr = 0xFF`).
+
+### 1:1 Raw BLE-to-DIRCON Pass-Through & Zwift Virtual Shifting (`0xFC82`)
+
+In M5 default **`RAW 1:1`** mode (`core::BridgeMode::kRawPassthrough`), BikeBridge mirrors the connected trainer's real BLE GATT table (excluding `0x1800` GAP / `0x1801` GATT) merged with the HR strap's `0x180D` HRS directly into `dircon::GattTable` and re-announces mDNS `ble-service-uuids` dynamically (e.g., `1816,1818,6E40FEC1-B5A3-F393-E0A9-E50E24DCCA9E,fc82,180d`):
+
+- **Zwift Virtual Shifting (`0xFC82`):**
+  - `00000002-19CA-4651-86E5-FA29DCDD09D1` — Async RX (`Notify`, proxied via BLE `subscribe(true)`)
+  - `00000003-19CA-4651-86E5-FA29DCDD09D1` — Sync RX (`Write Without Response`, proxied via `writeValue(..., false)`)
+  - `00000004-19CA-4651-86E5-FA29DCDD09D1` — Sync TX (`Indicate`, proxied via BLE `subscribe(false)`)
+  - Payloads up to `128` bytes are forwarded raw in `NotificationQueue` and `dircon::Session`.
+- **Fallback Mode (`FTMS`):** Toggling `Mode: RAW` → `Mode: FTMS` on Screen 1 persists `kFtmsTranslated` in NVS (`"bb_cfg"`) and reverts to the M3.1 synthetic `0x1826` FTMS translation table.

@@ -14,7 +14,7 @@ bool Session::IsSubscribed(const Uuid128& char_uuid) const {
   if (table_.FindCharacteristic(char_uuid, &index) == nullptr) {
     return false;
   }
-  return (subscribed_mask_ & (uint32_t{1} << index)) != 0U;
+  return (subscribed_mask_ & (uint64_t{1} << index)) != 0U;
 }
 
 std::size_t Session::HandleFrame(const DecodedFrame& frame, ByteSpan response_out) {
@@ -68,7 +68,7 @@ std::size_t Session::HandleFrame(const DecodedFrame& frame, ByteSpan response_ou
                                    response_out);
       }
       if (callbacks_.on_read != nullptr) {
-        std::array<uint8_t, CharacteristicEntry::kMaxValueBytes> dynamic_buf{};
+        std::array<uint8_t, kMaxDynamicValueBytes> dynamic_buf{};
         std::size_t dynamic_len = 0;
         if (!callbacks_.on_read(callbacks_.user_ctx, char_uuid,
                                 {dynamic_buf.data(), dynamic_buf.size()}, dynamic_len) ||
@@ -97,7 +97,7 @@ std::size_t Session::HandleFrame(const DecodedFrame& frame, ByteSpan response_ou
         return EncodeErrorResponse(msg_id, seq, ResponseCode::kCharacteristicOperationNotSupported,
                                    response_out);
       }
-      std::array<uint8_t, CharacteristicEntry::kMaxValueBytes> write_resp_buf{};
+      std::array<uint8_t, kMaxDynamicValueBytes> write_resp_buf{};
       std::size_t write_resp_len = 0;
       if (callbacks_.on_write != nullptr) {
         if (!callbacks_.on_write(callbacks_.user_ctx, char_uuid, write_value,
@@ -128,7 +128,7 @@ std::size_t Session::HandleFrame(const DecodedFrame& frame, ByteSpan response_ou
         return EncodeErrorResponse(msg_id, seq, ResponseCode::kCharacteristicOperationNotSupported,
                                    response_out);
       }
-      const uint32_t bit = uint32_t{1} << char_index;
+      const uint64_t bit = uint64_t{1} << char_index;
       if (enable) {
         subscribed_mask_ |= bit;
       } else {

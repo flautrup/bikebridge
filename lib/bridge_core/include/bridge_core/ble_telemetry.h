@@ -25,4 +25,8 @@ bool ParseIndoorBikeData(dircon::ConstByteSpan payload, ParsedIndoorBikeData& ou
 // Returns false if the payload is null or truncated.
 bool ParseHeartRateMeasurement(dircon::ConstByteSpan payload, uint16_t& bpm_out);
 
+// Decodes a standard BLE Cycling Power Measurement (0x2A63) payload (bytes 2..3 = sint16 watts).
+// Returns false if the payload is null or shorter than 4 bytes.
+bool ParseCyclingPowerMeasurement(dircon::ConstByteSpan payload, int16_t& watts_out);
+
 }  // namespace bikebridge::core

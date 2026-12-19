@@ -30,13 +30,15 @@ class DirconServer {
   // Sends an unsolicited 0x06 notification if a client is connected and subscribed to char_uuid.
   bool SendNotification(const dircon::Uuid128& char_uuid, dircon::ConstByteSpan value);
 
+  // Cleanly disconnects the active DIRCON client (if any) and resets session subscriptions.
+  void DisconnectClient(const char* reason = "gatt changed");
+
   bool IsListening() const { return listening_; }
   bool IsClientConnected();
   uint32_t RxFrameCount() const { return rx_frames_; }
   uint32_t TxFrameCount() const { return tx_frames_; }
 
  private:
-  void DisconnectClient(const char* reason);
   void ProcessDecodedFrames();
 
   dircon::Session& session_;

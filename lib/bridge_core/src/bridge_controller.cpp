@@ -1,8 +1,10 @@
 #include "bridge_core/bridge_controller.h"
 
+#include <array>
 #include <cstring>
 
 #include "bridge_core/ble_telemetry.h"
+#include "bridge_core/mock_trainer.h"
 
 namespace bikebridge::core {
 namespace {
@@ -79,6 +81,7 @@ void BridgeController::SetTrainerConnected(bool connected) {
     telemetry_.has_power = false;
     telemetry_.has_cadence = false;
     telemetry_.has_speed = false;
+    fec_snooper_.Reset();
   }
 }
 
@@ -91,9 +94,9 @@ void BridgeController::SetHrConnected(bool connected) {
 
 void BridgeController::OnNotification(const dircon::Uuid128& char_uuid,
                                       dircon::ConstByteSpan payload, uint32_t now_ms) {
-  if (char_uuid == dircon::uuids::kCharIndoorBikeData) {
+  auto apply_ibd = [&](dircon::ConstByteSpan ibd_span) {
     ParsedIndoorBikeData parsed{};
-    if (ParseIndoorBikeData(payload, parsed)) {
+    if (ParseIndoorBikeData(ibd_span, parsed)) {
       if (parsed.has_power) {
         telemetry_.has_power = true;
         telemetry_.power_watts = parsed.power_watts;
@@ -106,6 +109,23 @@ void BridgeController::OnNotification(const dircon::Uuid128& char_uuid,
         telemetry_.has_speed = true;
         telemetry_.speed_kmh_x100 = parsed.speed_kmh_x100;
       }
+      telemetry_.last_trainer_ms = now_ms;
+    }
+  };
+
+  if (char_uuid == dircon::uuids::kCharIndoorBikeData) {
+    apply_ibd(payload);
+  } else if (char_uuid == kUuidTacxFecNotify) {
+    std::array<uint8_t, kIndoorBikeDataBytes> ibd{};
+    const std::size_t n = fec_snooper_.HandleFecNotification(payload, {ibd.data(), ibd.size()});
+    if (n == kIndoorBikeDataBytes) {
+      apply_ibd({ibd.data(), n});
+    }
+  } else if (char_uuid == dircon::uuids::kCharCyclingPowerMeasurement) {
+    int16_t watts = 0;
+    if (ParseCyclingPowerMeasurement(payload, watts)) {
+      telemetry_.has_power = true;
+      telemetry_.power_watts = watts;
       telemetry_.last_trainer_ms = now_ms;
     }
   } else if (char_uuid == dircon::uuids::kCharHeartRateMeasurement) {

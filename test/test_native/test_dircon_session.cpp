@@ -359,6 +359,97 @@ void test_mdns_txt_formatters() {
   TEST_ASSERT_FALSE(FormatMacAddress(mac, nullptr, kMacAddressStringCap));
 }
 
+void test_session_48_char_mask_and_128b_dynamic_io() {
+  GattTable table;
+  for (uint16_t s = 0; s < 10; ++s) {
+    const Uuid128 svc = Uuid128::FromUuid16(static_cast<uint16_t>(0xA000 + s));
+    TEST_ASSERT_TRUE(table.AddService(svc));
+    for (uint16_t c = 0; c < 4; ++c) {
+      const Uuid128 chr = Uuid128::FromUuid16(static_cast<uint16_t>(0xB000 + s * 16 + c));
+      TEST_ASSERT_TRUE(table.AddCharacteristic(
+          svc, chr, char_prop::kRead | char_prop::kWrite | char_prop::kNotify));
+    }
+  }
+  // 40 characteristics added; index 39 tests bit >= 32 in uint64_t subscribed_mask_.
+  const Uuid128 high_char = Uuid128::FromUuid16(static_cast<uint16_t>(0xB000 + 9 * 16 + 3));
+  std::size_t high_idx = 0;
+  TEST_ASSERT_NOT_NULL(table.FindCharacteristic(high_char, &high_idx));
+  TEST_ASSERT_EQUAL_UINT32(39, high_idx);
+
+  SessionCallbacks cbs{};
+  cbs.on_read = [](void* ctx, const Uuid128& uuid, ByteSpan out, std::size_t& out_len) {
+    (void)ctx;
+    (void)uuid;
+    if (out.size < 100) {
+      return false;
+    }
+    for (std::size_t i = 0; i < 100; ++i) {
+      out.data[i] = static_cast<uint8_t>(i);
+    }
+    out_len = 100;
+    return true;
+  };
+  cbs.on_write = [](void* ctx, const Uuid128& uuid, ConstByteSpan val, ByteSpan out,
+                    std::size_t& out_len) {
+    (void)ctx;
+    (void)uuid;
+    if (val.size > out.size) {
+      return false;
+    }
+    std::memcpy(out.data, val.data, val.size);
+    out_len = val.size;
+    return true;
+  };
+
+  Session session(table, cbs);
+  std::array<uint8_t, kMaxFrameBytes> resp_buf{};
+  FrameDecoder decoder;
+
+  // Enable notifications on index 39 (> 31).
+  std::array<uint8_t, 17> enable_payload{};
+  std::memcpy(enable_payload.data(), high_char.bytes.data(), 16);
+  enable_payload[16] = 1;
+  DecodedFrame enable_req{};
+  enable_req.header = {kProtocolVersion,
+                       static_cast<uint8_t>(MessageId::kEnableCharacteristicNotifications), 1, 0,
+                       17};
+  enable_req.payload = {enable_payload.data(), enable_payload.size()};
+  TEST_ASSERT_EQUAL_UINT32(6 + 16,
+                           session.HandleFrame(enable_req, {resp_buf.data(), resp_buf.size()}));
+  TEST_ASSERT_TRUE(session.IsSubscribed(high_char));
+
+  // Unsolicited 100-byte notification on index 39 succeeds.
+  std::array<uint8_t, 100> notif_data{};
+  notif_data[0] = 0x52;
+  notif_data[99] = 0x99;
+  const std::size_t notif_len = session.BuildNotification(
+      high_char, {notif_data.data(), notif_data.size()}, {resp_buf.data(), resp_buf.size()});
+  TEST_ASSERT_EQUAL_UINT32(6 + 16 + 100, notif_len);
+
+  // 100-byte dynamic read succeeds.
+  DecodedFrame read_req{};
+  read_req.header = {kProtocolVersion, static_cast<uint8_t>(MessageId::kReadCharacteristic), 2, 0,
+                     16};
+  read_req.payload = {high_char.bytes.data(), 16};
+  const std::size_t read_n = session.HandleFrame(read_req, {resp_buf.data(), resp_buf.size()});
+  TEST_ASSERT_EQUAL_UINT32(6 + 16 + 100, read_n);
+  DecodedFrame read_resp = DecodeResponseBuffer(resp_buf.data(), read_n, decoder);
+  TEST_ASSERT_EQUAL_UINT8(0, read_resp.payload.data[16]);
+  TEST_ASSERT_EQUAL_UINT8(99, read_resp.payload.data[16 + 99]);
+
+  // 96-byte dynamic write echoes back cleanly.
+  std::array<uint8_t, 16 + 96> write_payload{};
+  std::memcpy(write_payload.data(), high_char.bytes.data(), 16);
+  write_payload[16] = 0xAA;
+  write_payload[16 + 95] = 0x55;
+  DecodedFrame write_req{};
+  write_req.header = {kProtocolVersion, static_cast<uint8_t>(MessageId::kWriteCharacteristic), 3, 0,
+                      static_cast<uint16_t>(write_payload.size())};
+  write_req.payload = {write_payload.data(), write_payload.size()};
+  const std::size_t write_n = session.HandleFrame(write_req, {resp_buf.data(), resp_buf.size()});
+  TEST_ASSERT_EQUAL_UINT32(6 + 16 + 96, write_n);
+}
+
 }  // namespace
 
 void RunDirconSessionTests() {
@@ -366,4 +457,5 @@ void RunDirconSessionTests() {
   RUN_TEST(test_session_error_codes_and_permissions);
   RUN_TEST(test_gatt_table_capacity_and_updates);
   RUN_TEST(test_mdns_txt_formatters);
+  RUN_TEST(test_session_48_char_mask_and_128b_dynamic_io);
 }

@@ -19,6 +19,9 @@ constexpr uint32_t kReconnectIntervalMs = 10000;
 bool g_wifi_configured = false;
 bool g_mdns_running = false;
 uint32_t g_last_reconnect_attempt_ms = 0;
+char g_last_mdns_uuids[192] = "";
+char g_last_serial[32] = "BB-0001";
+uint16_t g_last_tcp_port = dircon::kDefaultTcpPort;
 
 }  // namespace
 
@@ -91,11 +94,28 @@ bool StartMdns(const char* ble_service_uuids, const char* serial_number, uint16_
   MDNS.addServiceTxt(dircon::kMdnsServiceType, dircon::kMdnsProtocol, "mac-address", mac_str);
   MDNS.addServiceTxt(dircon::kMdnsServiceType, dircon::kMdnsProtocol, "serial-number", serial_txt);
 
+  std::snprintf(g_last_mdns_uuids, sizeof(g_last_mdns_uuids), "%s", uuids_txt);
+  std::snprintf(g_last_serial, sizeof(g_last_serial), "%s", serial_txt);
+  g_last_tcp_port = tcp_port;
   g_mdns_running = true;
   Serial.printf("[mdns] Advertising '%s' (%s.%s:%u) uuids='%s' mac='%s' sn='%s'\n",
                 kMdnsInstanceName, dircon::kMdnsServiceType, dircon::kMdnsProtocol, tcp_port,
                 uuids_txt, mac_str, serial_txt);
   return true;
+}
+
+bool UpdateMdnsServiceUuids(const char* ble_service_uuids) {
+  if (!g_mdns_running || !IsWifiConnected()) {
+    return false;
+  }
+  const char* uuids_txt = ble_service_uuids != nullptr ? ble_service_uuids : "";
+  if (std::strcmp(g_last_mdns_uuids, uuids_txt) == 0) {
+    return true;
+  }
+  char next_uuids[sizeof(g_last_mdns_uuids)];
+  std::snprintf(next_uuids, sizeof(next_uuids), "%s", uuids_txt);
+  StopMdns();
+  return StartMdns(next_uuids, g_last_serial, g_last_tcp_port);
 }
 
 void StopMdns() {

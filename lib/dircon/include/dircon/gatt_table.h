@@ -28,12 +28,12 @@ struct CharacteristicEntry {
 };
 
 // Fixed-capacity virtual GATT registry for bridged BLE cycling services (zero heap allocation).
-// Capacity of 8 services / 32 characteristics comfortably holds combined smart trainer
-// (e.g. Tacx Neo 2T FTMS + CPS + DIS) and HR strap (e.g. Wahoo HRS + BAS) profiles.
+// Capacity of 12 services / 48 characteristics comfortably holds full 1:1 mirrored smart trainer
+// (e.g. Tacx Neo 2T CSCS + CPS + FE-C + FC82 + DIS + vendor) and HR strap (HRS + BAS) profiles.
 class GattTable {
  public:
-  static constexpr std::size_t kMaxServices = 8;
-  static constexpr std::size_t kMaxCharacteristics = 32;
+  static constexpr std::size_t kMaxServices = 12;
+  static constexpr std::size_t kMaxCharacteristics = 48;
 
   void Clear();
 

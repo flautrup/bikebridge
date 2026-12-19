@@ -102,4 +102,12 @@ bool ParseHeartRateMeasurement(dircon::ConstByteSpan payload, uint16_t& bpm_out)
   return true;
 }
 
+bool ParseCyclingPowerMeasurement(dircon::ConstByteSpan payload, int16_t& watts_out) {
+  if (payload.data == nullptr || payload.size < 4) {
+    return false;
+  }
+  watts_out = ReadLeInt16(payload.data + 2);
+  return true;
+}
+
 }  // namespace bikebridge::core

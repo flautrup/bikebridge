@@ -31,6 +31,8 @@ struct SessionCallbacks {
 // and per-characteristic notification subscriptions.
 class Session {
  public:
+  static constexpr std::size_t kMaxDynamicValueBytes = 128;
+
   explicit Session(const GattTable& table, SessionCallbacks callbacks = {});
 
   // Clears all notification subscriptions (call when TCP client disconnects).
@@ -48,12 +50,12 @@ class Session {
   std::size_t BuildNotification(const Uuid128& char_uuid, ConstByteSpan value, ByteSpan out) const;
 
  private:
-  static_assert(GattTable::kMaxCharacteristics <= 32,
-                "subscribed_mask_ assumes at most 32 characteristics");
+  static_assert(GattTable::kMaxCharacteristics <= 64,
+                "subscribed_mask_ assumes at most 64 characteristics");
 
   const GattTable& table_;
   SessionCallbacks callbacks_{};
-  uint32_t subscribed_mask_ = 0;
+  uint64_t subscribed_mask_ = 0;
 };
 
 }  // namespace bikebridge::dircon

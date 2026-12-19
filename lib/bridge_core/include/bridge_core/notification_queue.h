@@ -11,7 +11,7 @@
 namespace bikebridge::core {
 
 struct QueuedNotification {
-  static constexpr std::size_t kMaxDataBytes = 64;
+  static constexpr std::size_t kMaxDataBytes = 128;
 
   dircon::Uuid128 char_uuid{};
   std::array<uint8_t, kMaxDataBytes> data{};
