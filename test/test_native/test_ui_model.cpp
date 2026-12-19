@@ -90,6 +90,34 @@ void test_display_sleep_policy_120s_and_wake_guard() {
   TEST_ASSERT_FALSE(policy.OnTouch(326000));
 }
 
+void test_splash_policy_timeout_tap_and_rollover() {
+  SplashPolicy splash(2000);
+  TEST_ASSERT_FALSE(splash.IsActive());
+  TEST_ASSERT_FALSE(splash.PollShouldDismiss(5000));
+
+  // Normal 2000 ms timeout.
+  splash.Start(1000);
+  TEST_ASSERT_TRUE(splash.IsActive());
+  TEST_ASSERT_FALSE(splash.PollShouldDismiss(2999));
+  TEST_ASSERT_TRUE(splash.PollShouldDismiss(3000));
+  TEST_ASSERT_FALSE(splash.IsActive());
+  // One-shot idempotence.
+  TEST_ASSERT_FALSE(splash.PollShouldDismiss(3500));
+
+  // Early tap-to-dismiss.
+  splash.Start(5000);
+  splash.RequestDismiss();
+  TEST_ASSERT_TRUE(splash.PollShouldDismiss(5100));
+  TEST_ASSERT_FALSE(splash.IsActive());
+
+  // uint32_t millisecond wraparound safety.
+  splash.Start(0xFFFFFF00U);
+  TEST_ASSERT_FALSE(splash.PollShouldDismiss(0xFFFFFFFEU));
+  TEST_ASSERT_FALSE(splash.PollShouldDismiss(0x00000600U));  // +1792 ms
+  TEST_ASSERT_TRUE(splash.PollShouldDismiss(0x00000700U));   // +2048 ms
+  TEST_ASSERT_FALSE(splash.IsActive());
+}
+
 }  // namespace
 
 void RunUiModelTests() {
@@ -97,4 +125,5 @@ void RunUiModelTests() {
   RUN_TEST(test_power_zones_and_500w_gauge_arc);
   RUN_TEST(test_ble_device_list_dedupe_rssi_sort_and_capacity);
   RUN_TEST(test_display_sleep_policy_120s_and_wake_guard);
+  RUN_TEST(test_splash_policy_timeout_tap_and_rollover);
 }

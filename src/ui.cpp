@@ -6,12 +6,15 @@
 #include <cstdio>
 #include <cstring>
 
+#include "assets/splash_logo.h"
+
 namespace bikebridge::ui {
 namespace {
 
 constexpr std::size_t kScreenCount = static_cast<std::size_t>(core::ScreenId::kCount);
 constexpr std::size_t kPickerVisibleRows = 4;
 constexpr uint32_t kScreenAnimMs = 200;
+constexpr uint32_t kSplashFadeMs = 250;
 
 // Dark high-contrast cycling HUD palette.
 constexpr uint32_t kHexBg = 0x0D0D0D;
@@ -86,12 +89,16 @@ struct PickerScreenWidgets {
 };
 
 // Shared styles.
+bool g_styles_initialized = false;
 lv_style_t g_style_scr;
 lv_style_t g_style_row;
 lv_style_t g_style_pill_btn;
 
 // Screen registry & navigation state.
 std::array<lv_obj_t*, kScreenCount> g_screens{};
+lv_obj_t* g_scr_splash = nullptr;
+bool g_splash_active = false;
+bool g_splash_dismiss_requested = false;
 core::ScreenId g_current_screen = core::ScreenId::kDashboard;
 bool g_suppress_input = false;
 uint32_t g_last_nav_ms = 0;
@@ -233,7 +240,18 @@ void OnAutoHrClicked(lv_event_t* event) {
   EnqueueAction(ActionType::kAutoHr);
 }
 
+void OnSplashClicked(lv_event_t* event) {
+  (void)event;
+  if (g_splash_active) {
+    g_splash_dismiss_requested = true;
+  }
+}
+
 void InitStyles() {
+  if (g_styles_initialized) {
+    return;
+  }
+  g_styles_initialized = true;
   lv_style_init(&g_style_scr);
   lv_style_set_bg_color(&g_style_scr, lv_color_hex(kHexBg));
   lv_style_set_bg_opa(&g_style_scr, LV_OPA_100);
@@ -741,6 +759,53 @@ void UpdatePicker(PickerScreenWidgets& w, const core::BleDeviceList& list,
 
 }  // namespace
 
+void ShowSplash() {
+  InitStyles();
+  if (g_splash_active && g_scr_splash != nullptr) {
+    return;
+  }
+
+  g_scr_splash = lv_obj_create(nullptr);
+  lv_obj_add_style(g_scr_splash, &g_style_scr, 0);
+  lv_obj_clear_flag(g_scr_splash, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_add_flag(g_scr_splash, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(g_scr_splash, OnSplashClicked, LV_EVENT_CLICKED, nullptr);
+
+  lv_obj_t* img = lv_img_create(g_scr_splash);
+  lv_img_set_src(img, &assets::kSplashLogo);
+  lv_obj_center(img);
+  lv_obj_clear_flag(img, LV_OBJ_FLAG_CLICKABLE);
+
+  g_splash_active = true;
+  g_splash_dismiss_requested = false;
+  lv_scr_load(g_scr_splash);
+}
+
+void DismissSplash(core::ScreenId target) {
+  if (!g_splash_active) {
+    return;
+  }
+  const std::size_t idx = static_cast<std::size_t>(target);
+  if (idx >= kScreenCount || g_screens[idx] == nullptr) {
+    return;
+  }
+  g_splash_active = false;
+  g_splash_dismiss_requested = false;
+  g_scr_splash = nullptr;
+  g_current_screen = target;
+  lv_scr_load_anim(g_screens[idx], LV_SCR_LOAD_ANIM_FADE_ON, kSplashFadeMs, 0, true);
+}
+
+bool IsSplashActive() { return g_splash_active; }
+
+bool ConsumeSplashDismissRequest() {
+  if (!g_splash_dismiss_requested) {
+    return false;
+  }
+  g_splash_dismiss_requested = false;
+  return true;
+}
+
 void Init() {
   InitStyles();
   BuildDashboardScreen();
@@ -751,7 +816,9 @@ void Init() {
                     OnAutoHrClicked);
 
   g_current_screen = core::ScreenId::kDashboard;
-  lv_scr_load(g_screens[0]);
+  if (!g_splash_active) {
+    lv_scr_load(g_screens[0]);
+  }
 }
 
 void Update(const UiSnapshot& snapshot) {
@@ -775,18 +842,21 @@ bool PopAction(UiAction& out) {
 }
 
 void NavigateNext() {
-  if (!g_suppress_input) {
+  if (!g_suppress_input && !g_splash_active) {
     SwitchScreen(core::NextScreen(g_current_screen), LV_SCR_LOAD_ANIM_MOVE_LEFT);
   }
 }
 
 void NavigatePrev() {
-  if (!g_suppress_input) {
+  if (!g_suppress_input && !g_splash_active) {
     SwitchScreen(core::PrevScreen(g_current_screen), LV_SCR_LOAD_ANIM_MOVE_RIGHT);
   }
 }
 
 void ShowScreen(core::ScreenId target) {
+  if (g_splash_active) {
+    return;
+  }
   const std::size_t idx = static_cast<std::size_t>(target);
   if (idx >= kScreenCount || g_screens[idx] == nullptr || target == g_current_screen) {
     return;

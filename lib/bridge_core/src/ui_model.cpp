@@ -169,4 +169,30 @@ bool DisplaySleepPolicy::Evaluate(uint32_t now_ms, bool is_active_ride) {
   return awake_;
 }
 
+SplashPolicy::SplashPolicy(uint32_t duration_ms) : duration_ms_(duration_ms) {}
+
+void SplashPolicy::Start(uint32_t now_ms) {
+  active_ = true;
+  dismiss_requested_ = false;
+  start_ms_ = now_ms;
+}
+
+void SplashPolicy::RequestDismiss() {
+  if (active_) {
+    dismiss_requested_ = true;
+  }
+}
+
+bool SplashPolicy::PollShouldDismiss(uint32_t now_ms) {
+  if (!active_) {
+    return false;
+  }
+  if (dismiss_requested_ || (now_ms - start_ms_) >= duration_ms_) {
+    active_ = false;
+    dismiss_requested_ = false;
+    return true;
+  }
+  return false;
+}
+
 }  // namespace bikebridge::core

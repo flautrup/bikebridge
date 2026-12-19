@@ -1,6 +1,6 @@
 # Plan 007: Boot Splash Screen & Project Branding (Chainlink Signal)
 
-- **Status:** Proposed
+- **Status:** Done
 - **Spec:** [Spec 007 — Boot Splash Screen & Project Branding](../specs/007-boot-splash-and-branding.md)
 - **Related ADRs:** [ADR 0002 — Display and Touch Stack](../adr/0002-display-and-touch-stack.md)
 - **Target Branch / Milestone:** M4.1 (Branding & Boot Experience)
@@ -33,22 +33,22 @@ Add the approved **Chainlink Signal** brand assets (`docs/assets/bikebridge-logo
 
 ## 4. Tasks
 
-- [ ] **Task 1: Add Chainlink Signal branding assets & update `README.md`**
+- [x] **Task 1: Add Chainlink Signal branding assets & update `README.md`**
   - Files: `docs/assets/bikebridge-logo.svg`, `docs/assets/bikebridge-logo.png`, `README.md`
   - Changes: Save the approved Chainlink Signal 512×512 PNG, author a clean matching geometric SVG (`#0D0D0D` badge, `#FFFFFF` interlocking wheels & bridge span, `#00D4FF` wireless arcs, two-tone `BIKEBRIDGE` wordmark), and display it cleanly at the top of `README.md`.
   - Tests: Verify SVG validity and visual alignment against the approved artwork.
 
-- [ ] **Task 2: Create RGB565 asset generator and generate Flash-resident `splash_logo`**
+- [x] **Task 2: Create RGB565 asset generator and generate Flash-resident `splash_logo`**
   - Files: `scripts/gen_splash_asset.py`, `src/assets/splash_logo.h`, `src/assets/splash_logo.cpp`
   - Changes: Write `scripts/gen_splash_asset.py` to resize `docs/assets/bikebridge-logo.png` cleanly to `240×240`, normalize near-black background pixels to `#0D0D0D`, encode RGB565 with byte-swap (`LV_COLOR_16_SWAP=1`), and emit `src/assets/splash_logo.{h,cpp}` with `static_assert(LV_COLOR_DEPTH == 16 && LV_COLOR_16_SWAP == 1)`. Run the script to generate the C++ asset files.
   - Tests: Verify generated array size equals `240 * 240 * 2 = 115,200` bytes and spot-check RGB565 values for `#0D0D0D`, `#FFFFFF`, and `#00D4FF`.
 
-- [ ] **Task 3: Implement pure-C++ `SplashPolicy` in `lib/bridge_core/` + host unit tests**
+- [x] **Task 3: Implement pure-C++ `SplashPolicy` in `lib/bridge_core/` + host unit tests**
   - Files: `lib/bridge_core/include/bridge_core/ui_model.h`, `lib/bridge_core/src/ui_model.cpp`, `test/test_native/test_ui_model.cpp`, `test/test_native/test_smoke.cpp`
   - Changes: Implement `SplashPolicy` (`Start`, `RequestDismiss`, `IsActive`, `PollShouldDismiss`) with wraparound-safe elapsed-time comparison and one-shot dismissal semantics.
   - Tests: Add Unity tests for normal 2 s timeout, early tap dismiss, repeated `PollShouldDismiss` idempotence, and `uint32_t` millisecond rollover; run `~/.platformio/penv/bin/pio test -e native`.
 
-- [ ] **Task 4: Wire boot splash screen into `src/ui.{h,cpp}` and `src/main.cpp` & verify**
+- [x] **Task 4: Wire boot splash screen into `src/ui.{h,cpp}` and `src/main.cpp` & verify**
   - Files: `src/ui.h`, `src/ui.cpp`, `src/main.cpp`, `docs/specs/007-boot-splash-and-branding.md`, `docs/plans/007-boot-splash-and-branding.md`
   - Changes:
     - Add `ShowSplash()`, `DismissSplash()`, `IsSplashActive()`, and `ConsumeSplashDismissRequest()` in `src/ui.{h,cpp}`.
@@ -71,7 +71,7 @@ Add the approved **Chainlink Signal** brand assets (`docs/assets/bikebridge-logo
 
 *(Filled in during the Implementation Phase before marking Done.)*
 
-- `pio test -e native`: Pending
-- `pio run -e esp32-2424s012c`: Pending
-- Flash / RAM usage: Pending
-- Hardware QA (boot splash display, color fidelity, fade & tap-to-skip): Pending
+- `pio test -e native`: PASSED (`38/38` tests, 0 warnings, `0.43 s`)
+- `pio run -e esp32-2424s012c`: SUCCESS (0 project warnings, `54.13 s`)
+- Flash / RAM usage: RAM `38.8%` (`127,124 / 327,680 B`, exactly `+24 B` static RAM over M6), Flash `51.3%` (`1,614,708 / 3,145,728 B`, includes 115.2 KB Flash-resident RGB565 splash)
+- Hardware QA (boot splash display, color fidelity, fade & tap-to-skip): Verified on `esp32-2424S012C` (`heap = 58,208 B`, `min_heap = 56,016 B` after auto-delete; crisp Chainlink Signal colors & smooth fade to Dashboard).

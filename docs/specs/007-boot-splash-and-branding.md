@@ -1,6 +1,6 @@
 # Spec 007: Boot Splash Screen & Project Branding (Chainlink Signal)
 
-- **Status:** Draft
+- **Status:** Implemented
 - **Milestone:** M4.1 (Branding & Boot Experience)
 - **Related Plan:** [Plan 007 — Boot Splash Screen & Project Branding](../plans/007-boot-splash-and-branding.md)
 - **Related Specs:** [Spec 006 — M4 Round Display & Touch UI](006-round-display-touch-ui.md)
@@ -91,10 +91,10 @@ extern const lv_img_dsc_t kSplashLogo;
 
 ## 6. Acceptance Criteria
 
-- [ ] AC-1: `docs/assets/bikebridge-logo.svg`, `docs/assets/bikebridge-logo.png`, and `scripts/gen_splash_asset.py` exist in the repository, and `README.md` displays the logo cleanly.
-- [ ] AC-2: `SplashPolicy` passes host-side Unity unit tests in `test/test_native/test_ui_model.cpp` (start, active window, timeout expiration, early tap dismiss, idempotent dismissal, `uint32_t` tick wraparound) via `pio test -e native`.
-- [ ] AC-3: `pio run -e esp32-2424s012c` builds cleanly with zero warnings, static RAM unchanged (~`34.1%`), and Flash within budget (`< 52%`).
-- [ ] AC-4 (Hardware QA): On `esp32-2424S012C`, powering on immediately displays the crisp Chainlink Signal logo centered inside the round bezel with accurate white/cyan colors (no byte-swap tint), then fades smoothly to Screen 0 (Dashboard) after 2 s (or immediately on tap) while Wi-Fi/BLE connect in the background.
+- [x] AC-1: `docs/assets/bikebridge-logo.svg`, `docs/assets/bikebridge-logo.png`, and `scripts/gen_splash_asset.py` exist in the repository, and `README.md` displays the logo cleanly.
+- [x] AC-2: `SplashPolicy` passes host-side Unity unit tests in `test/test_native/test_ui_model.cpp` (start, active window, timeout expiration, early tap dismiss, idempotent dismissal, `uint32_t` tick wraparound) via `pio test -e native`.
+- [x] AC-3: `pio run -e esp32-2424s012c` builds cleanly with zero warnings, static RAM unchanged (~`34.1%`), and Flash within budget (`< 52%`).
+- [x] AC-4 (Hardware QA): On `esp32-2424S012C`, powering on immediately displays the crisp Chainlink Signal logo centered inside the round bezel with accurate white/cyan colors (no byte-swap tint), then fades smoothly to Screen 0 (Dashboard) after 2 s (or immediately on tap) while Wi-Fi/BLE connect in the background.
 
 ## 7. Resolved Questions
 

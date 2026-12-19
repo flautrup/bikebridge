@@ -61,7 +61,19 @@ struct UiSnapshot {
   core::BleDeviceList hrs{};
 };
 
-// Creates all 4 round-display LVGL screens and loads Screen 0 (Dashboard).
+// Shows the Flash-resident Chainlink Signal boot splash screen immediately after display::Init().
+void ShowSplash();
+
+// Fades smoothly from the boot splash into the target screen and auto-deletes the splash object.
+void DismissSplash(core::ScreenId target = core::ScreenId::kDashboard);
+
+// Returns true while the boot splash screen is currently visible.
+bool IsSplashActive();
+
+// Returns true once if the user tapped the splash screen to skip it early.
+bool ConsumeSplashDismissRequest();
+
+// Creates all 4 round-display LVGL screens (loads Screen 0 unless splash is currently active).
 void Init();
 
 // Updates all 4 screens from the latest bridge snapshot (safe to call at 2 Hz).

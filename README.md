@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/bikebridge-logo.svg" alt="BikeBridge Logo" width="180" />
+</p>
+
 # BikeBridge
 
 An **ESP32-C3** microcontroller bridge that connects Bluetooth Low Energy (BLE) cycling equipment (smart trainers, power meters, heart rate monitors, speed/cadence sensors) to **Wahoo Direct Connect (DIRCON)** over Wi-Fi, with a local touchscreen UI on a 1.28" round display.

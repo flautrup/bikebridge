@@ -45,6 +45,7 @@ bool g_force_ui_refresh = true;
 bool g_was_wifi_connected = false;
 core::DisplaySleepPolicy g_sleep_policy(core::DisplaySleepPolicy::kDefaultIdleTimeoutMs,
                                         core::DisplaySleepPolicy::kDefaultWakeGuardMs);
+core::SplashPolicy g_splash_policy(core::SplashPolicy::kDefaultDurationMs);
 core::WifiProvisioningPolicy g_wifi_policy(core::WifiProvisioningPolicy::kDefaultBootTimeoutMs,
                                            core::WifiProvisioningPolicy::kDefaultPortalRetryMs);
 uint32_t g_last_seen_touch_ms = 0;
@@ -355,7 +356,7 @@ void RefreshUi() {
 }
 
 bool IsActiveRide() {
-  if (portal::IsActive() || g_dircon_server.IsClientConnected()) {
+  if (g_splash_policy.IsActive() || portal::IsActive() || g_dircon_server.IsClientConnected()) {
     return true;
   }
 #if BIKEBRIDGE_MOCK_MODE
@@ -384,10 +385,13 @@ void setup() {
   Serial.printf("Free heap at boot: %u bytes\n", ESP.getFreeHeap());
 
   display::Init();
+  ui::ShowSplash();
+  g_splash_policy.Start(millis());
+  display::Tick();
+
   ui::Init();
   g_sleep_policy.Init(millis());
   g_last_seen_touch_ms = display::LastTouchMs();
-  display::Tick();
 
 #if BIKEBRIDGE_MOCK_MODE
   g_mock_trainer.PopulateGattTable(g_gatt_table);
@@ -549,7 +553,17 @@ void loop() {
   display::Tick();
 
   const int8_t hw_swipe = display::ConsumeSwipeGesture();
-  if (!suppress_touch && hw_swipe != 0) {
+  if (g_splash_policy.IsActive()) {
+    if (ui::ConsumeSplashDismissRequest() || hw_swipe != 0) {
+      g_splash_policy.RequestDismiss();
+    }
+    if (g_splash_policy.PollShouldDismiss(millis())) {
+      const core::ScreenId target =
+          portal::IsActive() ? core::ScreenId::kStatus : core::ScreenId::kDashboard;
+      ui::DismissSplash(target);
+      g_force_ui_refresh = true;
+    }
+  } else if (!suppress_touch && hw_swipe != 0) {
     if (hw_swipe > 0) {
       ui::NavigateNext();
     } else {

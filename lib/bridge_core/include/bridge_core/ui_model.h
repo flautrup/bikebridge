@@ -103,4 +103,25 @@ class DisplaySleepPolicy {
   uint32_t wake_ms_ = 0;
 };
 
+// Pure-C++ non-blocking boot splash lifecycle policy (timeout + early tap-to-dismiss).
+class SplashPolicy {
+ public:
+  static constexpr uint32_t kDefaultDurationMs = 2000;
+
+  explicit SplashPolicy(uint32_t duration_ms = kDefaultDurationMs);
+
+  void Start(uint32_t now_ms);
+  void RequestDismiss();
+  bool IsActive() const { return active_; }
+
+  // Returns true once on the exact poll when the splash should transition away.
+  bool PollShouldDismiss(uint32_t now_ms);
+
+ private:
+  uint32_t duration_ms_;
+  bool active_ = false;
+  bool dismiss_requested_ = false;
+  uint32_t start_ms_ = 0;
+};
+
 }  // namespace bikebridge::core

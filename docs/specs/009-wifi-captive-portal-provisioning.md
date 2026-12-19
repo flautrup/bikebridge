@@ -1,6 +1,6 @@
 # Spec 009: M6 — Wi-Fi Captive Portal Provisioning & NVS Credentials
 
-- **Status:** Implemented (Pending Hardware QA)
+- **Status:** Implemented
 - **Milestone:** M6 (Wi-Fi Provisioning & Resilience)
 - **Related Plan:** [Plan 009 — Implement M6 Wi-Fi Captive Portal Provisioning](../plans/009-wifi-captive-portal-provisioning.md)
 - **Related ADRs:** [ADR 0001 — Platform and Architecture](../adr/0001-platform-and-architecture.md), [ADR 0005 — Built-In Lightweight Captive Portal & NVS Wi-Fi Provisioning](../adr/0005-wifi-provisioning-and-portal.md)
@@ -62,5 +62,5 @@ Currently BikeBridge requires Wi-Fi credentials to be compiled into `include/sec
 
 - [x] AC-1: `wifi_config` passes host Unity tests covering SSID/password validation, URL form decoding (`+`, `%XX`, UTF-8/special chars), HTML escaping, and `WifiProvisioningPolicy` boot/fallback/ride-safe/timeout transitions (`pio test -e native`).
 - [x] AC-2: `pio run -e esp32-2424s012c` builds cleanly with zero project warnings, zero `secrets.h` references, and healthy RAM/Flash footprint.
-- [ ] AC-3 (Hardware QA): Tapping **`Wi-Fi`** on Screen 1 opens **`BikeBridge-Setup`**, displays `192.168.4.1` on the round screen, pops up the captive portal on a phone, scans nearby networks, saves credentials to NVS, and reconnects cleanly after reboot.
-- [ ] AC-4 (Hardware QA): Normal riding free heap over `bikebridge.local:36867` remains healthy (`> 50 KB` with Trainer + HR mirrored) and passwords are never printed in Serial or `:36867` logs.
+- [x] AC-3 (Hardware QA): Tapping **`Wi-Fi`** on Screen 1 opens **`BikeBridge-Setup`**, displays `192.168.4.1` on the round screen, pops up the captive portal on a phone, scans nearby networks, saves credentials to NVS, and reconnects cleanly after reboot.
+- [x] AC-4 (Hardware QA): Normal riding free heap over `bikebridge.local:36867` remains healthy (`> 50 KB` with Trainer + HR mirrored) and passwords are never printed in Serial or `:36867` logs.

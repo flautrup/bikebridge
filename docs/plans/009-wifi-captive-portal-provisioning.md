@@ -1,6 +1,6 @@
 # Plan 009: Implement M6 — Wi-Fi Captive Portal Provisioning & NVS Credentials
 
-- **Status:** Ready for Hardware QA
+- **Status:** Done
 - **Spec:** [Spec 009 — M6 Wi-Fi Captive Portal Provisioning](../specs/009-wifi-captive-portal-provisioning.md)
 - **ADRs:** [ADR 0001 — Platform and Architecture](../adr/0001-platform-and-architecture.md), [ADR 0005 — Built-In Lightweight Captive Portal & NVS Wi-Fi Provisioning](../adr/0005-wifi-provisioning-and-portal.md)
 - **Target Branch / Milestone:** M6
@@ -71,5 +71,5 @@ Add standalone **NVS Wi-Fi credential persistence** and an **on-demand Captive P
 - `pio test -e native`: PASSED (`37/37` tests, 0 warnings, `1.58 s`)
 - `pio run -e esp32-2424s012c`: SUCCESS (0 project warnings, `52.00 s`, zero `secrets.h` references)
 - Flash / RAM usage: RAM `38.8%` (`127,100 / 327,680 B`), Flash `47.7%` (`1,498,940 / 3,145,728 B`)
-- Runtime free heap: Pending hardware QA
-- Hardware QA (Captive Portal + NVS persistence): Pending
+- Runtime free heap: `56,224 B` free (`HR OK [RAW]: heap=57,660 B`, `rst=SW` clean reboot after captive portal save) verified over `bikebridge.local:36867`
+- Hardware QA (Captive Portal + NVS persistence): Verified on `esp32-2424S012C` — `BikeBridge-Setup` provisioned Wi-Fi to NVS `"bb_wifi"`, rebooted cleanly, and joined home Wi-Fi with zero `secrets.h`.
