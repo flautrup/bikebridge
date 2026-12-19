@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <esp_system.h>
 
 #include <array>
 #include <cstdio>
@@ -52,6 +53,28 @@ bool g_was_wifi_connected = false;
 core::DisplaySleepPolicy g_sleep_policy(core::DisplaySleepPolicy::kDefaultIdleTimeoutMs,
                                         core::DisplaySleepPolicy::kDefaultWakeGuardMs);
 uint32_t g_last_seen_touch_ms = 0;
+const char* g_reset_reason_str = "UNKNOWN";
+
+const char* ResetReasonName(esp_reset_reason_t reason) {
+  switch (reason) {
+    case ESP_RST_POWERON:
+      return "POWERON";
+    case ESP_RST_SW:
+      return "SW";
+    case ESP_RST_PANIC:
+      return "PANIC";
+    case ESP_RST_INT_WDT:
+      return "INT_WDT";
+    case ESP_RST_TASK_WDT:
+      return "TASK_WDT";
+    case ESP_RST_WDT:
+      return "WDT";
+    case ESP_RST_BROWNOUT:
+      return "BROWNOUT";
+    default:
+      return "OTHER";
+  }
+}
 
 #if BIKEBRIDGE_MOCK_MODE
 constexpr uint32_t kTelemetryIntervalMs = 1000;
@@ -118,13 +141,13 @@ void PollDiagServer() {
   if (!client) {
     return;
   }
-  char header[384];
+  static char header[384];
   std::snprintf(header, sizeof(header),
-                "BikeBridge M5 Diag\nmode=%s uuids=%s\nheap=%u min_heap=%u\n"
+                "BikeBridge M5 Diag\nrst=%s mode=%s uuids=%s\nheap=%u min_heap=%u\n"
                 "trainer=%s [%s] (%s) pref=%s\nhr=%s (%s) pref=%s\n"
                 "dircon_client=%d rx=%lu tx=%lu drop=%lu\n--- BLE Log ---\n",
-                core::BridgeModeName(g_ble_central.ActiveBridgeMode()), g_mdns_uuids_txt,
-                ESP.getFreeHeap(), ESP.getMinFreeHeap(),
+                g_reset_reason_str, core::BridgeModeName(g_ble_central.ActiveBridgeMode()),
+                g_mdns_uuids_txt, ESP.getFreeHeap(), ESP.getMinFreeHeap(),
                 g_ble_central.IsTrainerConnected() ? "OK" : "--",
                 g_ble_central.TrainerProtocolName(), g_ble_central.TrainerName(),
                 g_ble_central.PreferredTrainerMac()[0] != '\0' ? g_ble_central.PreferredTrainerMac()
@@ -136,7 +159,7 @@ void PollDiagServer() {
                 static_cast<unsigned long>(g_dircon_server.TxFrameCount()),
                 static_cast<unsigned long>(g_ble_central.DroppedNotifications()));
   client.print(header);
-  char log_buf[1024];
+  static char log_buf[1024];
   const std::size_t n = g_ble_central.FormatDiagLog(log_buf, sizeof(log_buf));
   if (n > 0) {
     client.write(reinterpret_cast<const uint8_t*>(log_buf), n);
@@ -230,7 +253,8 @@ void HandleUiActions() {
 }
 
 void RefreshUi() {
-  ui::UiSnapshot snap{};
+  static ui::UiSnapshot snap{};
+  snap = ui::UiSnapshot{};
   snap.wifi_connected = net::IsWifiConnected();
   snap.dircon_ready =
       snap.wifi_connected && net::IsMdnsRunning() && g_dircon_server.IsListening();
@@ -323,14 +347,15 @@ void setup() {
   Serial.begin(kSerialBaudRate);
   delay(500);
 
+  g_reset_reason_str = ResetReasonName(esp_reset_reason());
   Serial.println();
 #if BIKEBRIDGE_MOCK_MODE
   Serial.println("=== BikeBridge Firmware (M5 / Mock Mode) ===");
 #else
   Serial.println("=== BikeBridge Firmware (M5: 1:1 Raw BLE-to-DIRCON Pass-Through) ===");
 #endif
-  Serial.printf("Board: %s (GC9A01 %dx%d + CST816S)\n", board::kBoardName, board::kDisplayWidth,
-                board::kDisplayHeight);
+  Serial.printf("Board: %s (GC9A01 %dx%d + CST816S) rst=%s\n", board::kBoardName,
+                board::kDisplayWidth, board::kDisplayHeight, g_reset_reason_str);
   Serial.printf("Free heap at boot: %u bytes\n", ESP.getFreeHeap());
 
   display::Init();
@@ -454,8 +479,19 @@ void loop() {
   }
 
   // Suppress touch callbacks while asleep or within the post-wake guard window.
-  ui::SetSuppressInput(!display::IsAwake() || g_sleep_policy.ShouldSuppressTouchAction(now));
+  const bool suppress_touch =
+      !display::IsAwake() || g_sleep_policy.ShouldSuppressTouchAction(now);
+  ui::SetSuppressInput(suppress_touch);
   display::Tick();
+
+  const int8_t hw_swipe = display::ConsumeSwipeGesture();
+  if (!suppress_touch && hw_swipe != 0) {
+    if (hw_swipe > 0) {
+      ui::NavigateNext();
+    } else {
+      ui::NavigatePrev();
+    }
+  }
 
   const uint32_t after_tick_ms = millis();
   const uint32_t touch_ms = display::LastTouchMs();

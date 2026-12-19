@@ -1,6 +1,6 @@
 # Plan 008: Implement M5 — 1:1 Raw BLE-to-DIRCON Pass-Through
 
-- **Status:** Ready for Hardware QA
+- **Status:** Done
 - **Spec:** [Spec 008 — M5 1:1 Raw BLE-to-DIRCON Pass-Through](../specs/008-raw-ble-dircon-passthrough.md)
 - **ADRs:** [ADR 0001 — Platform and Architecture](../adr/0001-platform-and-architecture.md), [ADR 0003 — NimBLE BLE Central & Coexistence](../adr/0003-nimble-ble-central-and-coexistence.md), [ADR 0004 — 1:1 Raw BLE-to-DIRCON Pass-Through](../adr/0004-raw-ble-dircon-passthrough.md)
 - **Target Branch / Milestone:** M5
@@ -85,8 +85,8 @@ Implement dynamic **1:1 Raw BLE-to-DIRCON GATT Pass-Through** as BikeBridge's de
 
 *(Filled in during the Implementation Phase before marking Done.)*
 
-- `pio test -e native`: PASSED (`34/34` tests, 0 warnings, `0.66 s`)
-- `pio run -e esp32-2424s012c`: SUCCESS (0 project warnings, `51.18 s`)
-- Flash / RAM usage: RAM `37.8%` (`123,996 / 327,680 B`), Flash `45.8%` (`1,441,868 / 3,145,728 B`)
-- Runtime free heap: `60,496 B` free (`min_heap = 58,284 B`, target `> 55 KB`) verified on `esp32-2424S012C` over `bikebridge.local:36867` (`mode=RAW 1:1`, NVS `pref=c1:ee:84:72:4e:9d` persisted across flash/reboot)
-- Hardware QA (Tacx Neo 2T + Zwift Virtual Shifting `0xFC82` + HR + Round UI): Ready for user trainer test
+- `pio test -e native`: PASSED (`34/34` tests, 0 warnings, `0.42 s`)
+- `pio run -e esp32-2424s012c`: SUCCESS (0 project warnings, `9.64 s`)
+- Flash / RAM usage: RAM `38.2%` (`125,116 / 327,680 B`), Flash `45.9%` (`1,443,428 / 3,145,728 B`)
+- Runtime free heap: `58,164 B` free with HR connected (`~51.7 KB` after mirroring 9 trainer services / 25 chars + HR)
+- Hardware QA (Tacx Neo 2T + Zwift Virtual Shifting `0xFC82` + HR + Round UI): Verified end-to-end on `esp32-2424S012C` after fixing `BuildMirroredGattTable` stack allocation, CST816S hardware swipes, and DIRCON `0x04` property flag for BLE Indicate characteristics (`0xFC82` `00000004-...` Sync TX).

@@ -162,7 +162,7 @@ void BleCentral::PersistDiagLogIfDue(uint32_t now_ms, bool force) {
   if (!force && (now_ms - last_nvs_save_ms_ < kNvsSaveThrottleMs)) {
     return;
   }
-  char buf[sizeof(prev_boot_log_)];
+  static char buf[sizeof(prev_boot_log_)];
   const std::size_t n = FormatDiagLog(buf, sizeof(buf));
   if (n == 0) {
     diag_dirty_ = false;
@@ -694,8 +694,9 @@ void BleCentral::FlushSeenDevicesToDiag() {
 
   for (const auto& s : snapshot) {
     if (s.valid) {
-      AppendDiag("Saw '%s' (%s) rssi=%d f=0x%X", s.name, s.addr.toString().c_str(), s.rssi,
-                 static_cast<unsigned>(s.flags));
+      // Print scan discoveries to Serial only (avoid writing NVS flash every 10 s scan!).
+      Serial.printf("[ble] Saw '%s' (%s) rssi=%d f=0x%X\n", s.name, s.addr.toString().c_str(),
+                    s.rssi, static_cast<unsigned>(s.flags));
     }
   }
 }
@@ -886,8 +887,9 @@ bool BleCentral::MirrorPeripheralProfile(NimBLEClient* client, bool is_trainer) 
       uint8_t dircon_props = 0;
       if (chr->canRead()) dircon_props |= dircon::char_prop::kRead;
       if (chr->canWrite() || chr->canWriteNoResponse()) dircon_props |= dircon::char_prop::kWrite;
-      if (chr->canNotify()) dircon_props |= dircon::char_prop::kNotify;
-      if (chr->canIndicate()) dircon_props |= dircon::char_prop::kIndicate;
+      // Wahoo DIRCON only defines READ (0x01), WRITE (0x02), and NOTIFY (0x04) — both BLE Notify
+      // and BLE Indicate (e.g. Zwift 0xFC82 00000004 Sync TX) MUST advertise 0x04 on the wire!
+      if (chr->canNotify() || chr->canIndicate()) dircon_props |= dircon::char_prop::kNotify;
 
       std::array<uint8_t, dircon::CharacteristicEntry::kMaxValueBytes> init_buf{};
       std::size_t init_len = 0;
@@ -1345,9 +1347,16 @@ bool BleCentral::WriteCharacteristic(const dircon::Uuid128& char_uuid,
       AppendDiag("RAW write FAIL len=%u resp=%d", static_cast<unsigned>(value.size),
                  need_response ? 1 : 0);
     } else if (char_uuid != core::kUuidTacxFecWrite) {
-      // Log non-periodic control writes (e.g. Zwift FC82 handshake/shifts) without flooding NVS.
-      Serial.printf("[ble] RAW write %s len=%u resp=%d -> OK\n", chr->getUUID().toString().c_str(),
-                    static_cast<unsigned>(value.size), need_response ? 1 : 0);
+      static uint8_t logged_raw_writes = 0;
+      if (logged_raw_writes < 6) {
+        ++logged_raw_writes;
+        AppendDiag("RAW wr %s %uB op=0x%02X", chr->getUUID().toString().c_str(),
+                   static_cast<unsigned>(value.size), value.data[0]);
+      } else {
+        Serial.printf("[ble] RAW write %s len=%u resp=%d -> OK\n",
+                      chr->getUUID().toString().c_str(), static_cast<unsigned>(value.size),
+                      need_response ? 1 : 0);
+      }
     }
     return ok;
   }

@@ -71,6 +71,10 @@ void SetSuppressInput(bool suppress);
 // Pops the next deferred user action (if any) for execution on loop().
 bool PopAction(UiAction& out);
 
+// Navigates to the next or previous screen (debounced; safe to call from hardware swipe events).
+void NavigateNext();
+void NavigatePrev();
+
 // Returns the currently visible screen.
 core::ScreenId CurrentScreen();
 

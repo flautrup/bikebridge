@@ -97,6 +97,6 @@ In M5 default **`RAW 1:1`** mode (`core::BridgeMode::kRawPassthrough`), BikeBrid
 - **Zwift Virtual Shifting (`0xFC82`):**
   - `00000002-19CA-4651-86E5-FA29DCDD09D1` — Async RX (`Notify`, proxied via BLE `subscribe(true)`)
   - `00000003-19CA-4651-86E5-FA29DCDD09D1` — Sync RX (`Write Without Response`, proxied via `writeValue(..., false)`)
-  - `00000004-19CA-4651-86E5-FA29DCDD09D1` — Sync TX (`Indicate`, proxied via BLE `subscribe(false)`)
+  - `00000004-19CA-4651-86E5-FA29DCDD09D1` — Sync TX (BLE `Indicate` via `subscribe(false)`, **advertised as DIRCON `0x04` NOTIFY** because Zwift's DIRCON client only recognizes `0x01`/`0x02`/`0x04` property flags)
   - Payloads up to `128` bytes are forwarded raw in `NotificationQueue` and `dircon::Session`.
 - **Fallback Mode (`FTMS`):** Toggling `Mode: RAW` → `Mode: FTMS` on Screen 1 persists `kFtmsTranslated` in NVS (`"bb_cfg"`) and reverts to the M3.1 synthetic `0x1826` FTMS translation table.

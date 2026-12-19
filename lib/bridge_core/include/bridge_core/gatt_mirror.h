@@ -55,7 +55,7 @@ struct MirroredCharEntry {
 class MirroredProfile {
  public:
   static constexpr std::size_t kMaxServices = 10;
-  static constexpr std::size_t kMaxCharacteristics = 36;
+  static constexpr std::size_t kMaxCharacteristics = 28;
 
   void Clear();
   bool AddService(const dircon::Uuid128& service_uuid);

@@ -109,16 +109,40 @@ bool BuildMirroredGattTable(const MirroredProfile& trainer, const MirroredProfil
     return true;
   }
 
-  dircon::GattTable mdns_table;
+  // Format advertised mDNS service UUIDs directly (zero stack GattTable allocation!).
+  out_mdns_uuids[0] = '\0';
+  std::size_t pos = 0;
+  std::size_t advertised = 0;
   for (std::size_t i = 0; i < out_table.ServiceCount(); ++i) {
     const dircon::Uuid128& uuid = out_table.ServiceAt(i).uuid;
-    if (ShouldAdvertiseInMdns(uuid)) {
-      mdns_table.AddService(uuid);
+    if (!ShouldAdvertiseInMdns(uuid)) {
+      continue;
     }
+
+    char token[dircon::kFullUuidStringCap] = {};
+    const bool ok = uuid.IsBluetoothSigBase() ? uuid.FormatShort16(token, sizeof(token))
+                                              : uuid.FormatFull(token, sizeof(token));
+    if (!ok) {
+      out_mdns_uuids[0] = '\0';
+      return false;
+    }
+
+    const std::size_t token_len = std::strlen(token);
+    const std::size_t comma_len = (advertised > 0) ? 1 : 0;
+    if (pos + comma_len + token_len + 1 > out_mdns_cap) {
+      out_mdns_uuids[0] = '\0';
+      return false;
+    }
+    if (comma_len > 0) {
+      out_mdns_uuids[pos++] = ',';
+    }
+    std::memcpy(out_mdns_uuids + pos, token, token_len);
+    pos += token_len;
+    out_mdns_uuids[pos] = '\0';
+    ++advertised;
   }
 
-  return dircon::FormatBleServiceUuids(mdns_table, dircon::MdnsUuidFormat::kShort16Bit,
-                                       out_mdns_uuids, out_mdns_cap);
+  return true;
 }
 
 }  // namespace bikebridge::core

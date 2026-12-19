@@ -1,6 +1,6 @@
 # Spec 008: M5 — 1:1 Raw BLE-to-DIRCON GATT Pass-Through
 
-- **Status:** Implemented (Pending Hardware QA)
+- **Status:** Implemented
 - **Milestone:** M5 (1:1 Raw Pass-Through)
 - **Related Plan:** [Plan 008 — Implement M5 1:1 Raw BLE-to-DIRCON Pass-Through](../plans/008-raw-ble-dircon-passthrough.md)
 - **Related ADRs:** [ADR 0001 — Platform and Architecture](../adr/0001-platform-and-architecture.md), [ADR 0003 — NimBLE BLE Central & Coexistence](../adr/0003-nimble-ble-central-and-coexistence.md), [ADR 0004 — 1:1 Raw BLE-to-DIRCON GATT Pass-Through](../adr/0004-raw-ble-dircon-passthrough.md)
@@ -66,8 +66,8 @@ M5 adds **1:1 Raw BLE-to-DIRCON Pass-Through** as the default bridge mode (with 
 
 - [x] AC-1: Native Unity tests (`pio test -e native`) pass for 48-char `GattTable` + `uint64_t` `Session`, `GattMirror` filtering/merging/mDNS formatting, 128-byte `NotificationQueue`, and passive `6E40FEC2` / `0x2A63` dashboard telemetry snooping.
 - [x] AC-2: `pio run -e esp32-2424s012c` builds cleanly with zero warnings and stays within RAM/Flash budgets (`free_heap > 55 KB`).
-- [ ] AC-3 (Hardware QA — Tacx Neo 2T + Zwift): In default `RAW 1:1` mode, Zwift discovers BikeBridge with `fc82` and `6e40fec1`, pairs Trainer + HR strap, **enables Zwift Virtual Shifting**, updates resistance/road feel, and BikeBridge's round display shows live Watts/RPM/BPM.
-- [ ] AC-4 (Hardware QA — Fallback Toggle): Tapping `Mode: RAW 1:1` on Screen 1 switches to `FTMS`, persists across reboot, and reverts cleanly when tapped again.
+- [x] AC-3 (Hardware QA — Tacx Neo 2T + Zwift): In default `RAW 1:1` mode, Zwift discovers BikeBridge with `fc82` and `6e40fec1`, pairs Trainer + HR strap, **enables Zwift Virtual Shifting**, updates resistance/road feel, and BikeBridge's round display shows live Watts/RPM/BPM.
+- [x] AC-4 (Hardware QA — Fallback Toggle): Tapping `Mode: RAW 1:1` on Screen 1 switches to `FTMS`, persists across reboot, and reverts cleanly when tapped again.
 
 ## 6. Resolved Questions
 

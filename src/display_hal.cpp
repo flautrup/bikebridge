@@ -77,8 +77,21 @@ lv_indev_drv_t g_lv_indev_drv;
 bool g_display_awake = true;
 uint32_t g_last_touch_ms = 0;
 uint32_t g_last_tick_ms = 0;
+bool g_touch_pressed = false;
+lv_coord_t g_touch_x = 0;
+lv_coord_t g_touch_y = 0;
+uint32_t g_touch_press_ms = 0;
+int8_t g_pending_hw_swipe = 0;
+uint32_t g_last_swipe_ms = 0;
+
+constexpr uint32_t kTouchAutoReleaseMs = 120;
+constexpr uint32_t kSwipeDebounceMs = 300;
 
 void LvFlushCb(lv_disp_drv_t* drv, const lv_area_t* area, lv_color_t* px_map) {
+  if (!g_display_awake) {
+    lv_disp_flush_ready(drv);
+    return;
+  }
   if (g_tft.getStartCount() == 0) {
     g_tft.startWrite();
   }
@@ -91,14 +104,30 @@ void LvFlushCb(lv_disp_drv_t* drv, const lv_area_t* area, lv_color_t* px_map) {
 
 void LvTouchCb(lv_indev_drv_t* drv, lv_indev_data_t* data) {
   (void)drv;
+  const uint32_t now = millis();
   if (g_touch.available()) {
-    data->point.x = g_touch.data.x;
-    data->point.y = g_touch.data.y;
-    data->state = LV_INDEV_STATE_PRESSED;
-    g_last_touch_ms = millis();
-  } else {
-    data->state = LV_INDEV_STATE_RELEASED;
+    g_last_touch_ms = now;
+    const uint8_t gesture = g_touch.data.gestureID;
+    if ((gesture == SWIPE_LEFT || gesture == SWIPE_RIGHT) &&
+        (now - g_last_swipe_ms >= kSwipeDebounceMs)) {
+      g_pending_hw_swipe = (gesture == SWIPE_LEFT) ? 1 : -1;
+      g_last_swipe_ms = now;
+      g_touch_pressed = false;
+    } else if (g_touch.data.points > 0 && g_touch.data.event != 1) {
+      g_touch_x = static_cast<lv_coord_t>(g_touch.data.x);
+      g_touch_y = static_cast<lv_coord_t>(g_touch.data.y);
+      g_touch_pressed = true;
+      g_touch_press_ms = now;
+    } else {
+      g_touch_pressed = false;
+    }
+  } else if (g_touch_pressed && (now - g_touch_press_ms >= kTouchAutoReleaseMs)) {
+    g_touch_pressed = false;
   }
+
+  data->point.x = g_touch_x;
+  data->point.y = g_touch_y;
+  data->state = g_touch_pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
 }  // namespace
@@ -156,19 +185,30 @@ void Wake() {
     if (kLcdBacklightPin >= 0) {
       digitalWrite(kLcdBacklightPin, HIGH);
     }
+    if (g_tft.getStartCount() == 0) {
+      g_tft.startWrite();
+    }
     g_display_awake = true;
+    lv_obj_t* act = lv_scr_act();
+    if (act != nullptr) {
+      lv_obj_invalidate(act);
+    }
     Serial.println("[display] Woke up");
   }
 }
 
 void Sleep() {
   if (g_display_awake) {
+    g_display_awake = false;
+    g_tft.waitDMA();
+    if (g_tft.getStartCount() > 0) {
+      g_tft.endWrite();
+    }
     if (kLcdBacklightPin >= 0) {
       digitalWrite(kLcdBacklightPin, LOW);
     }
     g_tft.setBrightness(0);
     g_tft.sleep();
-    g_display_awake = false;
     Serial.println("[display] Sleeping");
   }
 }
@@ -176,5 +216,11 @@ void Sleep() {
 bool IsAwake() { return g_display_awake; }
 
 uint32_t LastTouchMs() { return g_last_touch_ms; }
+
+int8_t ConsumeSwipeGesture() {
+  const int8_t dir = g_pending_hw_swipe;
+  g_pending_hw_swipe = 0;
+  return dir;
+}
 
 }  // namespace bikebridge::display

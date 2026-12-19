@@ -22,4 +22,8 @@ bool IsAwake();
 // Returns the millis() timestamp of the most recent touch event.
 uint32_t LastTouchMs();
 
+// Consumes a hardware-detected CST816S horizontal swipe: +1 (left -> next), -1 (right -> prev),
+// or 0 if none.
+int8_t ConsumeSwipeGesture();
+
 }  // namespace bikebridge::display

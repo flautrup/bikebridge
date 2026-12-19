@@ -94,6 +94,7 @@ lv_style_t g_style_pill_btn;
 std::array<lv_obj_t*, kScreenCount> g_screens{};
 core::ScreenId g_current_screen = core::ScreenId::kDashboard;
 bool g_suppress_input = false;
+uint32_t g_last_nav_ms = 0;
 UiAction g_pending_action{};
 
 // Screen 0: Dashboard widgets.
@@ -130,6 +131,11 @@ void SwitchScreen(core::ScreenId target, lv_scr_load_anim_t anim) {
   if (idx >= kScreenCount || g_screens[idx] == nullptr || target == g_current_screen) {
     return;
   }
+  const uint32_t now = lv_tick_get();
+  if (now - g_last_nav_ms < 250) {
+    return;
+  }
+  g_last_nav_ms = now;
   g_current_screen = target;
   lv_scr_load_anim(g_screens[idx], anim, kScreenAnimMs, 0, false);
 }
@@ -253,8 +259,8 @@ lv_obj_t* CreateBaseScreen(core::ScreenId id) {
 
   // Tappable bottom page-indicator bar (4 dots) as sweaty-finger navigation fallback.
   lv_obj_t* bar = lv_obj_create(scr);
-  lv_obj_set_size(bar, 100, 26);
-  lv_obj_align(bar, LV_ALIGN_BOTTOM_MID, 0, -4);
+  lv_obj_set_size(bar, 120, 32);
+  lv_obj_align(bar, LV_ALIGN_BOTTOM_MID, 0, -2);
   lv_obj_set_style_bg_opa(bar, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(bar, 0, 0);
   lv_obj_set_style_pad_all(bar, 0, 0);
@@ -721,6 +727,18 @@ bool PopAction(UiAction& out) {
   out = g_pending_action;
   g_pending_action = UiAction{};
   return true;
+}
+
+void NavigateNext() {
+  if (!g_suppress_input) {
+    SwitchScreen(core::NextScreen(g_current_screen), LV_SCR_LOAD_ANIM_MOVE_LEFT);
+  }
+}
+
+void NavigatePrev() {
+  if (!g_suppress_input) {
+    SwitchScreen(core::PrevScreen(g_current_screen), LV_SCR_LOAD_ANIM_MOVE_RIGHT);
+  }
 }
 
 core::ScreenId CurrentScreen() { return g_current_screen; }

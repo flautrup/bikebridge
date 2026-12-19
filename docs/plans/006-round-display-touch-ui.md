@@ -1,6 +1,6 @@
 # Plan 006: Implement M4 — Round Display & Touch UI
 
-- **Status:** Ready for Hardware QA
+- **Status:** Done
 - **Spec:** [Spec 006 — M4 Round Display & Touch UI](../specs/006-round-display-touch-ui.md)
 - **ADRs:** [ADR 0001 — Platform and Architecture](../adr/0001-platform-and-architecture.md), [ADR 0002 — Display and Touch Stack](../adr/0002-display-and-touch-stack.md), [ADR 0003 — NimBLE BLE Central & Coexistence](../adr/0003-nimble-ble-central-and-coexistence.md)
 - **Target Branch / Milestone:** M4
@@ -70,4 +70,4 @@ Build BikeBridge's 4-screen 240×240 round LVGL touchscreen UI (Live Ride Dashbo
 - `pio run -e esp32-2424s012c`: SUCCESS (0 warnings, `9.42 s`)
 - Flash / RAM usage: RAM `34.1%` (`111,892 / 327,680 B`), Flash `45.6%` (`1,434,834 / 3,145,728 B`, includes `Montserrat 48` glyphs)
 - Runtime free heap: `72,800 B` free (`min_heap = 68,924 B`, target `> 55 KB`) verified on `esp32-2424S012C` over `bikebridge.local:36867`
-- Hardware QA (4-screen UI, touch picker, NVS persistence): In Progress
+- Hardware QA (4-screen UI, touch picker, NVS persistence): Verified on `esp32-2424S012C` (`TRACKR HR D025` locked in NVS across flash/reboot; hardware CST816S swipes, 4 screens, and live ride metrics verified with Tacx Neo 2T + Zwift)

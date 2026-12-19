@@ -1,6 +1,6 @@
 # Spec 006: M4 — Round Display & Touch UI (Live Gauges + BLE Device Picker)
 
-- **Status:** Implemented (Pending Hardware QA)
+- **Status:** Implemented
 - **Milestone:** M4 (Round Display & Touch UI)
 - **Related Plan:** [Plan 006 — Implement M4 Round Display & Touch UI](../plans/006-round-display-touch-ui.md)
 - **Related ADRs:** [ADR 0001 — Platform and Architecture](../adr/0001-platform-and-architecture.md), [ADR 0002 — Display and Touch Stack](../adr/0002-display-and-touch-stack.md), [ADR 0003 — NimBLE BLE Central & Coexistence](../adr/0003-nimble-ble-central-and-coexistence.md)
@@ -72,7 +72,7 @@ With live **Tacx Neo 2T + HR strap → Wi-Fi DIRCON → Zwift** bridging verifie
 - [x] AC-1: `ui_model` passes native Unity tests covering circular screen navigation, power-zone/arc mapping, device list deduplication & RSSI sorting, and idle sleep/wake guard logic (`pio test -e native`).
 - [x] AC-2: `BleCentral` persists preferred Trainer & HR MACs to NVS (`bb_cfg`), honors MAC locks during scanning, and supports on-demand rescan and slot switching.
 - [x] AC-3: `pio run -e esp32-2424s012c` builds cleanly with zero warnings and healthy RAM/Flash footprint.
-- [ ] AC-4 (Hardware QA): On `esp32-2424S012C`, all 4 screens render cleanly inside the circular bezel, swipe/tap navigation works smoothly, selecting `TRACKR HR D025` in the HR Picker locks onto it and persists across a power cycle, and live Watts/RPM/BPM update during a Zwift ride.
+- [x] AC-4 (Hardware QA): On `esp32-2424S012C`, all 4 screens render cleanly inside the circular bezel, swipe/tap navigation works smoothly, selecting `TRACKR HR D025` in the HR Picker locks onto it and persists across a power cycle, and live Watts/RPM/BPM update during a Zwift ride.
 
 ## 6. Resolved Questions
 
